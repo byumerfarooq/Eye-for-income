@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User financial settings and onboarding state stored at /users/{userId}. Clients must submit FieldValue.serverTimestamp() for createdAt and updatedAt.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated user UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User profile display name (up to 50 characters)."
+        },
+        "profileRole": {
+          "type": "string",
+          "description": "User profile focus tag such as Personal, Household, or Freelance."
+        },
+        "languageCode": {
+          "type": "string",
+          "enum": ["en", "ur", "ar", "es", "fr", "hi"],
+          "description": "Selected in-app display language code."
+        },
+        "currencyCode": {
+          "type": "string",
+          "enum": ["USD", "EUR", "GBP", "PKR", "INR", "AED", "JPY", "CAD", "AUD"],
+          "description": "ISO currency code selected by the user."
+        },
+        "monthlyTargetBudget": {
+          "type": "number",
+          "description": "Optional overall monthly spending target cap."
+        },
+        "seededDefaults": {
+          "type": "boolean",
+          "description": "Whether starter categories were already provisioned for this user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on profile creation via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on profile changes via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "currencyCode", "monthlyTargetBudget", "seededDefaults", "createdAt", "updatedAt"]
+    },
+    "FinanceCategory": {
+      "title": "FinanceCategory",
+      "description": "Custom or starter expense/income category under /users/{userId}/categories/{categoryId}.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Category display name (1 to 40 characters)."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["EXPENSE", "INCOME"],
+          "description": "Whether this category tracks expenses or income."
+        },
+        "iconKey": {
+          "type": "string",
+          "description": "Semantic icon identifier mapped to Material vector icons."
+        },
+        "colorHex": {
+          "type": "integer",
+          "description": "ARGB color integer used for badges and charts."
+        },
+        "sortOrder": {
+          "type": "integer",
+          "description": "Display ordering index."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Soft-archive flag to hide unused categories without breaking history."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["name", "type", "iconKey", "colorHex", "sortOrder", "archived", "createdAt", "updatedAt"]
+    },
+    "MonthlyBudget": {
+      "title": "MonthlyBudget",
+      "description": "Monthly budget allocation per category under /users/{userId}/budgets/{budgetId}.",
+      "type": "object",
+      "properties": {
+        "yearMonth": {
+          "type": "string",
+          "description": "Budget period formatted as YYYY-MM."
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Referenced FinanceCategory document ID."
+        },
+        "allocatedAmount": {
+          "type": "number",
+          "description": "Allocated budget limit for the category in this month."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["yearMonth", "categoryId", "allocatedAmount", "createdAt", "updatedAt"]
+    },
+    "FinanceTransaction": {
+      "title": "FinanceTransaction",
+      "description": "Date-wise expense or income entry under /users/{userId}/transactions/{transactionId}.",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "number",
+          "description": "Positive monetary amount."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["EXPENSE", "INCOME"],
+          "description": "Transaction direction."
+        },
+        "categoryId": {
+          "type": "string",
+          "description": "Referenced FinanceCategory document ID."
+        },
+        "dateMillis": {
+          "type": "integer",
+          "description": "Epoch milliseconds for the transaction date."
+        },
+        "yearMonth": {
+          "type": "string",
+          "description": "Derived YYYY-MM string for monthly filtering."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Derived four-digit year for annual queries."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["CASH", "CARD", "BANK", "WALLET"],
+          "description": "Payment method used for the entry."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note or merchant description (up to 160 characters)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["amount", "type", "categoryId", "dateMillis", "yearMonth", "year", "paymentMethod", "note", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and currency/target preferences."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/FinanceCategory" },
+      "description": "User-owned spending and income categories."
+    },
+    "/users/{userId}/budgets/{budgetId}": {
+      "schema": { "$ref": "#/entities/MonthlyBudget" },
+      "description": "User-owned monthly budget allocations keyed by YYYY-MM_categoryId."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/FinanceTransaction" },
+      "description": "User-owned date-wise financial entries."
+    }
+  }
+}
