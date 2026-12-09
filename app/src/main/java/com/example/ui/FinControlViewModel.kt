@@ -12,7 +12,7 @@ import com.example.data.DailyTransactionGroup
 import com.example.data.DateUtils
 import com.example.data.EntryType
 import com.example.data.FinanceCategory
-import com.example.data.FinanceRepository
+import com.example.data.FinanceDataSource
 import com.example.data.FinanceTransaction
 import com.example.data.MonthBarPoint
 import com.example.data.MonthlyBudget
@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FinControlViewModel(
-    private val repository: FinanceRepository,
+    private val repository: FinanceDataSource,
     private val currentUserId: String
 ) : ViewModel() {
 
@@ -240,6 +240,13 @@ class FinControlViewModel(
                     val knownIds = expenseCategories.map { it.id }.toSet()
                     val unbudgetedTotal = expenses.filter { it.categoryId !in knownIds }.sumOf { it.amount }
                     val totalAllocated = budgets.values.sumOf { it.allocatedAmount }
+                    val catById = categories.associateBy { it.id }
+                    val recurringExpenseTotal = expenses.filter { tx ->
+                        tx.recurring || (catById[tx.categoryId]?.recurring == true)
+                    }.sumOf { it.amount }
+                    val loanExpenseTotal = expenses.filter { tx ->
+                        tx.loan || (catById[tx.categoryId]?.loan == true)
+                    }.sumOf { it.amount }
 
                     UiState.Success(
                         MonthlyOverviewStats(
@@ -248,7 +255,9 @@ class FinControlViewModel(
                             totalAllocatedBudget = totalAllocated,
                             overallTargetBudget = targetBudget,
                             categorySummaries = summaries,
-                            unbudgetedExpenseTotal = unbudgetedTotal
+                            unbudgetedExpenseTotal = unbudgetedTotal,
+                            recurringExpenseTotal = recurringExpenseTotal,
+                            loanExpenseTotal = loanExpenseTotal
                         )
                     )
                 }
@@ -415,6 +424,8 @@ class FinControlViewModel(
         dateMillis: Long,
         paymentMethod: PaymentMethod,
         note: String,
+        recurring: Boolean,
+        loan: Boolean,
         onComplete: () -> Unit
     ) {
         viewModelScope.launch {
@@ -426,7 +437,9 @@ class FinControlViewModel(
                 categoryId = categoryId,
                 dateMillis = dateMillis,
                 paymentMethod = paymentMethod,
-                note = note
+                note = note,
+                recurring = recurring,
+                loan = loan
             ).onSuccess {
                 _selectedMonth.value = YearMonthKey.fromMillis(dateMillis)
                 _selectedAnnualYear.value = DateUtils.yearFromMillis(dateMillis)
@@ -481,12 +494,34 @@ class FinControlViewModel(
         }
     }
 
+    fun applyRecurringAndLoanDeductions() {
+        val target = _selectedMonth.value
+        val previous = target.previousMonth()
+        viewModelScope.launch {
+            repository.applyRecurringAndLoanEntries(
+                userId = currentUserId,
+                fromYearMonth = previous.formatted(),
+                toYearMonth = target.formatted()
+            ).onSuccess { count ->
+                if (count == 0) {
+                    _messages.tryEmit("No new recurring or loan deductions pending for ${target.displayLabel()}")
+                } else {
+                    _messages.tryEmit("Deducted $count recurring/loan entries for ${target.displayLabel()}")
+                }
+            }.onFailure { err ->
+                _messages.tryEmit(err.localizedMessage ?: "Could not apply recurring deductions")
+            }
+        }
+    }
+
     fun saveCategory(
         existingId: String?,
         name: String,
         type: EntryType,
         iconKey: String,
         colorHex: Long,
+        recurring: Boolean,
+        loan: Boolean,
         onComplete: () -> Unit
     ) {
         val nextSort = ((categoriesState.value as? UiState.Success)?.data?.maxOfOrNull { it.sortOrder } ?: 14L) + 1L
@@ -498,7 +533,9 @@ class FinControlViewModel(
                 type = type,
                 iconKey = iconKey,
                 colorHex = colorHex,
-                sortOrder = nextSort
+                sortOrder = nextSort,
+                recurring = recurring,
+                loan = loan
             ).onSuccess {
                 _messages.tryEmit(if (existingId == null) "Category added" else "Category updated")
                 onComplete()

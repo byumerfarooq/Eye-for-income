@@ -78,6 +78,14 @@
           "type": "boolean",
           "description": "Soft-archive flag to hide unused categories without breaking history."
         },
+        "recurring": {
+          "type": "boolean",
+          "description": "Whether this category represents a fixed monthly recurring deduction."
+        },
+        "loan": {
+          "type": "boolean",
+          "description": "Whether this category represents a loan or installment deduction."
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
@@ -159,6 +167,14 @@
         "note": {
           "type": "string",
           "description": "Optional note or merchant description (up to 160 characters)."
+        },
+        "recurring": {
+          "type": "boolean",
+          "description": "Whether this entry is a fixed monthly recurring deduction."
+        },
+        "loan": {
+          "type": "boolean",
+          "description": "Whether this entry is a loan installment deduction."
         },
         "createdAt": {
           "type": "string",

@@ -63,6 +63,8 @@ service cloud.firestore {
              data.sortOrder >= 0 &&
              data.sortOrder <= 10000 &&
              data.archived is bool &&
+             (!('recurring' in data) || data.recurring is bool) &&
+             (!('loan' in data) || data.loan is bool) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -98,6 +100,8 @@ service cloud.firestore {
              data.paymentMethod in ['CASH', 'CARD', 'BANK', 'WALLET'] &&
              data.note is string &&
              data.note.size() <= 160 &&
+             (!('recurring' in data) || data.recurring is bool) &&
+             (!('loan' in data) || data.loan is bool) &&
              isValidTimestamp(data.createdAt) &&
              isValidTimestamp(data.updatedAt);
     }
@@ -128,14 +132,14 @@ service cloud.firestore {
         allow create: if isOwner(userId) &&
                          isValidId(categoryId) &&
                          incoming().keys().hasAll(['name', 'type', 'iconKey', 'colorHex', 'sortOrder', 'archived', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['name', 'type', 'iconKey', 'colorHex', 'sortOrder', 'archived', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['name', 'type', 'iconKey', 'colorHex', 'sortOrder', 'archived', 'recurring', 'loan', 'createdAt', 'updatedAt']) &&
                          isValidCategory(incoming());
 
         allow update: if isOwner(userId) &&
                          isValidId(categoryId) &&
                          isValidCategory(incoming()) &&
                          incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'iconKey', 'colorHex', 'sortOrder', 'archived', 'updatedAt']);
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'iconKey', 'colorHex', 'sortOrder', 'archived', 'recurring', 'loan', 'updatedAt']);
 
         allow delete: if isOwner(userId) && isValidId(categoryId);
       }
@@ -168,14 +172,14 @@ service cloud.firestore {
         allow create: if isOwner(userId) &&
                          isValidId(transactionId) &&
                          incoming().keys().hasAll(['amount', 'type', 'categoryId', 'dateMillis', 'yearMonth', 'year', 'paymentMethod', 'note', 'createdAt', 'updatedAt']) &&
-                         incoming().keys().hasOnly(['amount', 'type', 'categoryId', 'dateMillis', 'yearMonth', 'year', 'paymentMethod', 'note', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['amount', 'type', 'categoryId', 'dateMillis', 'yearMonth', 'year', 'paymentMethod', 'note', 'recurring', 'loan', 'createdAt', 'updatedAt']) &&
                          isValidTransaction(incoming());
 
         allow update: if isOwner(userId) &&
                          isValidId(transactionId) &&
                          isValidTransaction(incoming()) &&
                          incoming().createdAt == existing().createdAt &&
-                         incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'type', 'categoryId', 'dateMillis', 'yearMonth', 'year', 'paymentMethod', 'note', 'updatedAt']);
+                         incoming().diff(existing()).affectedKeys().hasOnly(['amount', 'type', 'categoryId', 'dateMillis', 'yearMonth', 'year', 'paymentMethod', 'note', 'recurring', 'loan', 'updatedAt']);
 
         allow delete: if isOwner(userId) && isValidId(transactionId);
       }

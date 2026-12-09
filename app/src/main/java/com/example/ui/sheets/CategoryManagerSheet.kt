@@ -22,10 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -73,7 +75,7 @@ import com.example.ui.theme.CategoryChartPalette
 fun CategoryManagerSheet(
     categories: List<FinanceCategory>,
     onDismiss: () -> Unit,
-    onSaveCategory: (existingId: String?, name: String, type: EntryType, iconKey: String, colorHex: Long, () -> Unit) -> Unit,
+    onSaveCategory: (existingId: String?, name: String, type: EntryType, iconKey: String, colorHex: Long, recurring: Boolean, loan: Boolean, () -> Unit) -> Unit,
     onArchiveCategory: (String, Boolean) -> Unit,
     onDeleteCategory: (String) -> Unit
 ) {
@@ -221,10 +223,27 @@ fun CategoryManagerSheet(
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            val subtitle = buildString {
+                                append(if (cat.archived) "Archived" else cat.entryType().label)
+                                if (cat.recurring) {
+                                    append(" · ")
+                                    append(strings.recurringLabel)
+                                }
+                                if (cat.loan) {
+                                    append(" · ")
+                                    append(strings.loanLabel)
+                                }
+                            }
                             Text(
-                                text = if (cat.archived) "Archived" else cat.entryType().label,
+                                text = subtitle,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (cat.loan || cat.recurring) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
@@ -279,8 +298,8 @@ fun CategoryManagerSheet(
             existing = editingCategory,
             defaultType = selectedType,
             onDismiss = { showEditor = false },
-            onSave = { name, type, iconKey, colorHex ->
-                onSaveCategory(editingCategory?.id, name, type, iconKey, colorHex) {
+            onSave = { name, type, iconKey, colorHex, recurring, loan ->
+                onSaveCategory(editingCategory?.id, name, type, iconKey, colorHex, recurring, loan) {
                     showEditor = false
                 }
             },
@@ -292,8 +311,8 @@ fun CategoryManagerSheet(
             },
             onDelete = editingCategory?.let { cat ->
                 {
+                    onDeleteCategory(cat.id)
                     showEditor = false
-                    pendingDelete = cat
                 }
             }
         )
@@ -303,10 +322,8 @@ fun CategoryManagerSheet(
     if (targetDelete != null) {
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete \"${targetDelete.name}\"?") },
-            text = {
-                Text("This removes the category from your budgets and forms. Existing transactions remain in your ledger history.")
-            },
+            title = { Text("${strings.deleteCategoryConfirmTitle} (\"${targetDelete.name}\")") },
+            text = { Text(strings.deleteCategoryConfirmBody) },
             confirmButton = {
                 Button(
                     onClick = {
@@ -408,7 +425,7 @@ fun CategoryEditorDialog(
     existing: FinanceCategory?,
     defaultType: EntryType = EntryType.EXPENSE,
     onDismiss: () -> Unit,
-    onSave: (String, EntryType, String, Long) -> Unit,
+    onSave: (String, EntryType, String, Long, Boolean, Boolean) -> Unit,
     onArchive: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null
 ) {
@@ -419,6 +436,9 @@ fun CategoryEditorDialog(
     var colorHex by remember(existing) {
         mutableLongStateOf(existing?.colorHex ?: CategoryChartPalette.first().toArgb().toLong() and 0xFFFFFFFFL)
     }
+    var recurring by remember(existing) { mutableStateOf(existing?.recurring ?: false) }
+    var loan by remember(existing) { mutableStateOf(existing?.loan ?: false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
@@ -462,6 +482,39 @@ fun CategoryEditorDialog(
                             )
                         }
                     }
+                }
+
+                Text(strings.deductionOptionsLabel, style = MaterialTheme.typography.labelMedium)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = recurring,
+                        onClick = { recurring = !recurring },
+                        label = { Text(strings.recurringLabel) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Repeat,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("category_recurring_chip")
+                    )
+                    FilterChip(
+                        selected = loan,
+                        onClick = { loan = !loan },
+                        label = { Text(strings.loanLabel) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountBalance,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("category_loan_chip")
+                    )
                 }
 
                 Text("Color", style = MaterialTheme.typography.labelMedium)
@@ -537,7 +590,7 @@ fun CategoryEditorDialog(
                             }
                         }
                         if (onDelete != null) {
-                            TextButton(onClick = onDelete) {
+                            TextButton(onClick = { showDeleteConfirm = true }) {
                                 Text(
                                     text = strings.deleteLabel,
                                     color = MaterialTheme.colorScheme.error
@@ -555,7 +608,7 @@ fun CategoryEditorDialog(
                     if (clean.isEmpty()) {
                         error = "Please enter a category name"
                     } else {
-                        onSave(clean, type, iconKey, colorHex)
+                        onSave(clean, type, iconKey, colorHex, recurring, loan)
                     }
                 },
                 modifier = Modifier.testTag("save_category_button")
@@ -569,4 +622,40 @@ fun CategoryEditorDialog(
             }
         }
     )
+
+    if (showDeleteConfirm && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = {
+                Text(
+                    if (existing != null) {
+                        "${strings.deleteCategoryConfirmTitle} (\"${existing.name}\")"
+                    } else {
+                        strings.deleteCategoryConfirmTitle
+                    }
+                )
+            },
+            text = { Text(strings.deleteCategoryConfirmBody) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDelete()
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_category_button")
+                ) {
+                    Text(strings.deleteLabel)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
+    }
 }

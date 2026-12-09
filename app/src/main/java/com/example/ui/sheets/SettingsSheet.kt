@@ -22,9 +22,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,6 +55,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.auth.StorageMode
 import com.example.data.CurrencyOption
 import com.example.data.UserProfile
 import com.example.ui.i18n.AppLanguage
@@ -63,6 +67,7 @@ private val defaultProfileRoles = listOf("Personal", "Household", "Freelance", "
 @Composable
 fun SettingsSheet(
     userEmail: String?,
+    storageMode: StorageMode,
     userProfile: UserProfile?,
     selectedMonthLabel: String,
     currentCurrency: CurrencyOption,
@@ -79,6 +84,7 @@ fun SettingsSheet(
     onShareMonthlySummary: () -> Unit,
     onResetMonth: (resetBudgets: Boolean) -> Unit,
     onClearAllEntries: (clearBudgets: Boolean) -> Unit,
+    onSwitchStorageMode: () -> Unit,
     onSignOut: () -> Unit
 ) {
     val strings = LocalAppStrings.current
@@ -130,19 +136,28 @@ fun SettingsSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AccountCircle,
-                        contentDescription = "Signed in account",
+                        imageVector = if (storageMode == StorageMode.LOCAL_DEVICE) {
+                            Icons.Rounded.PhoneAndroid
+                        } else {
+                            Icons.Rounded.CloudDone
+                        },
+                        contentDescription = "Account storage mode",
                         tint = MaterialTheme.colorScheme.primary
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = strings.profileSectionTitle,
+                            text = if (storageMode == StorageMode.LOCAL_DEVICE) {
+                                strings.localStorageTitle
+                            } else {
+                                strings.googleCloudTitle
+                            },
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold
                         )
                         Text(
-                            text = userEmail ?: "Google Account Sync",
+                            text = userEmail ?: if (storageMode == StorageMode.LOCAL_DEVICE) "Local Account" else "Google Account Sync",
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -341,6 +356,23 @@ fun SettingsSheet(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.error
                 )
+            }
+
+            OutlinedButton(
+                onClick = onSwitchStorageMode,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("switch_storage_mode_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SwapHoriz,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(strings.switchStorageLabel, color = MaterialTheme.colorScheme.primary)
             }
 
             OutlinedButton(

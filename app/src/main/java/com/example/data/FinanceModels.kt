@@ -70,6 +70,8 @@ data class FinanceCategory(
     val colorHex: Long = 0xFF0E5A43L,
     val sortOrder: Long = 0L,
     val archived: Boolean = false,
+    val recurring: Boolean = false,
+    val loan: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -99,6 +101,8 @@ data class FinanceTransaction(
     val year: Long = 2026L,
     val paymentMethod: String = PaymentMethod.CARD.name,
     val note: String = "",
+    val recurring: Boolean = false,
+    val loan: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -113,23 +117,25 @@ data class StarterCategoryTemplate(
     val iconKey: String,
     val colorHex: Long,
     val sortOrder: Long,
-    val defaultBudget: Double
+    val defaultBudget: Double,
+    val recurring: Boolean = false,
+    val loan: Boolean = false
 )
 
 object StarterCategories {
     val defaults = listOf(
-        StarterCategoryTemplate("cat_housing", "Housing & Rent", EntryType.EXPENSE, "home", 0xFF0E5A43L, 1L, 900.0),
+        StarterCategoryTemplate("cat_housing", "Housing & Rent", EntryType.EXPENSE, "home", 0xFF0E5A43L, 1L, 900.0, recurring = true),
         StarterCategoryTemplate("cat_groceries", "Groceries", EntryType.EXPENSE, "shopping_cart", 0xFF2A9D8FL, 2L, 450.0),
-        StarterCategoryTemplate("cat_utilities", "Utilities & Bills", EntryType.EXPENSE, "bolt", 0xFFD97706L, 3L, 200.0),
+        StarterCategoryTemplate("cat_utilities", "Utilities & Bills", EntryType.EXPENSE, "bolt", 0xFFD97706L, 3L, 200.0, recurring = true),
         StarterCategoryTemplate("cat_transport", "Transport & Fuel", EntryType.EXPENSE, "directions_car", 0xFF3B82F6L, 4L, 180.0),
         StarterCategoryTemplate("cat_dining", "Dining Out", EntryType.EXPENSE, "restaurant", 0xFFE76F51L, 5L, 200.0),
         StarterCategoryTemplate("cat_healthcare", "Healthcare", EntryType.EXPENSE, "medical_services", 0xFF0891B2L, 6L, 120.0),
         StarterCategoryTemplate("cat_shopping", "Shopping", EntryType.EXPENSE, "shopping_bag", 0xFF7C3AEDL, 7L, 150.0),
         StarterCategoryTemplate("cat_entertainment", "Entertainment", EntryType.EXPENSE, "movie", 0xFFDB2777L, 8L, 100.0),
         StarterCategoryTemplate("cat_education", "Education", EntryType.EXPENSE, "school", 0xFF6366F1L, 9L, 80.0),
-        StarterCategoryTemplate("cat_savings", "Savings & Invest", EntryType.EXPENSE, "savings", 0xFF65A30DL, 10L, 300.0),
+        StarterCategoryTemplate("cat_savings", "Savings & Invest", EntryType.EXPENSE, "savings", 0xFF65A30DL, 10L, 300.0, recurring = true),
         StarterCategoryTemplate("cat_misc", "Miscellaneous", EntryType.EXPENSE, "more_horiz", 0xFF475569L, 11L, 100.0),
-        StarterCategoryTemplate("cat_salary", "Salary", EntryType.INCOME, "payments", 0xFF0D7C66L, 12L, 0.0),
+        StarterCategoryTemplate("cat_salary", "Salary", EntryType.INCOME, "payments", 0xFF0D7C66L, 12L, 0.0, recurring = true),
         StarterCategoryTemplate("cat_freelance", "Freelance", EntryType.INCOME, "work", 0xFF2B6B56L, 13L, 0.0),
         StarterCategoryTemplate("cat_other_income", "Other Income", EntryType.INCOME, "trending_up", 0xFFB4781EL, 14L, 0.0)
     )
@@ -167,7 +173,9 @@ data class MonthlyOverviewStats(
     val totalAllocatedBudget: Double,
     val overallTargetBudget: Double,
     val categorySummaries: List<CategoryMonthlySummary>,
-    val unbudgetedExpenseTotal: Double
+    val unbudgetedExpenseTotal: Double,
+    val recurringExpenseTotal: Double = 0.0,
+    val loanExpenseTotal: Double = 0.0
 ) {
     val remainingBudget: Double get() = totalAllocatedBudget - totalExpense
     val netCashflow: Double get() = totalIncome - totalExpense

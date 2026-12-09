@@ -78,9 +78,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
 import com.example.auth.AuthHelper
+import com.example.auth.LocalSessionStore
+import com.example.auth.StorageMode
+import com.example.data.FinanceDataSource
 import com.example.data.FinanceRepository
 import com.example.data.FinanceTransaction
 import com.example.data.UiState
+import com.example.data.local.LocalFinanceDatabase
+import com.example.data.local.RoomFinanceDataSource
 import com.example.ui.components.MainDashboard
 import com.example.ui.components.buildMonthlyExportText
 import com.example.ui.i18n.AppLanguage
@@ -122,25 +127,77 @@ enum class FinControlTab(
 
 @Composable
 fun AppContent() {
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val sessionStore = remember(context) { LocalSessionStore.getInstance(context) }
+    val storageMode by sessionStore.storageMode.collectAsStateWithLifecycle()
+    val localSession by sessionStore.localSession.collectAsStateWithLifecycle()
+    val roomDataSource = remember(context) {
+        RoomFinanceDataSource(LocalFinanceDatabase.getInstance(context).financeDao())
+    }
+
+    var currentGoogleUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+            currentGoogleUser = auth.currentUser
         }
         Firebase.auth.addAuthStateListener(listener)
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    val user = currentUser
-    if (user == null) {
-        AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
-    } else {
-        val uid = user.uid
-        key(uid) {
-            FinControlShell(
-                currentUserId = uid,
-                userEmail = user.email
+    val activeLocalSession = localSession
+    val activeGoogleUser = currentGoogleUser
+
+    when {
+        storageMode == StorageMode.LOCAL_DEVICE && activeLocalSession != null -> {
+            val uid = activeLocalSession.userId
+            key("local_$uid") {
+                FinControlShell(
+                    currentUserId = uid,
+                    userEmail = activeLocalSession.email,
+                    storageMode = StorageMode.LOCAL_DEVICE,
+                    dataSource = roomDataSource,
+                    onSignOut = { sessionStore.signOutLocal() },
+                    onSwitchStorageMode = { sessionStore.resetStorageChoice() }
+                )
+            }
+        }
+
+        storageMode != StorageMode.LOCAL_DEVICE && activeGoogleUser != null -> {
+            val uid = activeGoogleUser.uid
+            key("cloud_$uid") {
+                val databaseId = context.getString(R.string.firestore_database_id)
+                val cloudRepo = remember(databaseId) {
+                    FinanceRepository(FirebaseFirestore.getInstance(databaseId))
+                }
+                FinControlShell(
+                    currentUserId = uid,
+                    userEmail = activeGoogleUser.email,
+                    storageMode = StorageMode.GOOGLE_CLOUD,
+                    dataSource = cloudRepo,
+                    onSignOut = { AuthHelper.signOut(credentialManager, scope) },
+                    onSwitchStorageMode = {
+                        sessionStore.resetStorageChoice()
+                        AuthHelper.signOut(credentialManager, scope)
+                    }
+                )
+            }
+        }
+
+        else -> {
+            AuthScreen(
+                storageMode = storageMode,
+                roomDataSource = roomDataSource,
+                onSelectStorageMode = { mode -> sessionStore.setStorageMode(mode) },
+                onGoogleAuthSuccess = {
+                    sessionStore.setStorageMode(StorageMode.GOOGLE_CLOUD)
+                    currentGoogleUser = Firebase.auth.currentUser
+                },
+                onLocalAuthSuccess = { session ->
+                    sessionStore.setLocalSession(session)
+                }
             )
         }
     }
@@ -150,22 +207,22 @@ fun AppContent() {
 @Composable
 fun FinControlShell(
     currentUserId: String,
-    userEmail: String?
+    userEmail: String?,
+    storageMode: StorageMode,
+    dataSource: FinanceDataSource,
+    onSignOut: () -> Unit,
+    onSwitchStorageMode: () -> Unit
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     val viewModel: FinControlViewModel = viewModel(
-        key = currentUserId,
+        key = "${storageMode.name}_$currentUserId",
         factory = viewModelFactory {
             initializer {
-                val app = checkNotNull(this[APPLICATION_KEY]) {
+                checkNotNull(this[APPLICATION_KEY]) {
                     "APPLICATION_KEY missing from CreationExtras"
                 }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
-                FinControlViewModel(FinanceRepository(db), currentUserId)
+                FinControlViewModel(dataSource, currentUserId)
             }
         }
     )
@@ -388,6 +445,7 @@ fun FinControlShell(
                                     onOpenCategoryManager = { showCategoryManager = true },
                                     onOpenResetMonth = { showQuickResetMonthDialog = true },
                                     onCopyPreviousMonthBudgets = viewModel::copyPreviousMonthBudgets,
+                                    onApplyRecurringAndLoans = viewModel::applyRecurringAndLoanDeductions,
                                     onUpdateCategoryBudget = viewModel::updateCategoryBudget,
                                     onSaveCategory = viewModel::saveCategory,
                                     onArchiveCategory = viewModel::archiveCategory,
@@ -460,6 +518,7 @@ fun FinControlShell(
                                     onNextMonth = viewModel::selectNextMonth,
                                     onUpdateCategoryBudget = viewModel::updateCategoryBudget,
                                     onCopyPreviousMonth = viewModel::copyPreviousMonthBudgets,
+                                    onApplyRecurringAndLoans = viewModel::applyRecurringAndLoanDeductions,
                                     onSaveCategory = viewModel::saveCategory,
                                     onArchiveCategory = viewModel::archiveCategory,
                                     onDeleteCategory = viewModel::deleteCategory,
@@ -485,7 +544,7 @@ fun FinControlShell(
                     showEntrySheet = false
                     editingTransaction = null
                 },
-                onSave = { existingId, amount, type, categoryId, dateMillis, method, note ->
+                onSave = { existingId, amount, type, categoryId, dateMillis, method, note, recurring, loan ->
                     viewModel.saveTransaction(
                         existingId = existingId,
                         amount = amount,
@@ -493,7 +552,9 @@ fun FinControlShell(
                         categoryId = categoryId,
                         dateMillis = dateMillis,
                         paymentMethod = method,
-                        note = note
+                        note = note,
+                        recurring = recurring,
+                        loan = loan
                     ) {
                         showEntrySheet = false
                         editingTransaction = null
@@ -533,6 +594,7 @@ fun FinControlShell(
         if (showSettingsSheet) {
             SettingsSheet(
                 userEmail = userEmail,
+                storageMode = storageMode,
                 userProfile = userProfile,
                 selectedMonthLabel = selectedMonth.displayLabel(),
                 currentCurrency = currency,
@@ -582,9 +644,13 @@ fun FinControlShell(
                         showSettingsSheet = false
                     }
                 },
+                onSwitchStorageMode = {
+                    showSettingsSheet = false
+                    onSwitchStorageMode()
+                },
                 onSignOut = {
                     showSettingsSheet = false
-                    AuthHelper.signOut(credentialManager, scope)
+                    onSignOut()
                 }
             )
         }

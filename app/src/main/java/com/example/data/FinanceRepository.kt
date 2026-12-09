@@ -2,7 +2,6 @@ package com.example.data
 
 import android.content.Context
 import com.example.R
-import com.google.firebase.Timestamp
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -23,7 +22,7 @@ import java.util.UUID
 class FinanceRepository(
     private val db: FirebaseFirestore,
     private val auth: FirebaseAuth = Firebase.auth
-) {
+) : FinanceDataSource {
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
             context.applicationContext.getString(R.string.firestore_database_id)
@@ -40,7 +39,7 @@ class FinanceRepository(
     private fun budgetsCol(uid: String) = userDoc(uid).collection("budgets")
     private fun transactionsCol(uid: String) = userDoc(uid).collection("transactions")
 
-    fun observeUserProfile(userId: String): Flow<UserProfile?> = flow {
+    override fun observeUserProfile(userId: String): Flow<UserProfile?> = flow {
         val uid = requireUserId()
         check(uid == userId) { "User mismatch" }
         val path = "users/$uid"
@@ -57,7 +56,7 @@ class FinanceRepository(
         )
     }
 
-    fun observeCategories(userId: String): Flow<List<FinanceCategory>> = flow {
+    override fun observeCategories(userId: String): Flow<List<FinanceCategory>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "User mismatch" }
         val path = "users/$uid/categories"
@@ -74,7 +73,7 @@ class FinanceRepository(
         )
     }
 
-    fun observeBudgetsForMonth(userId: String, yearMonth: String): Flow<List<MonthlyBudget>> = flow {
+    override fun observeBudgetsForMonth(userId: String, yearMonth: String): Flow<List<MonthlyBudget>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "User mismatch" }
         val path = "users/$uid/budgets"
@@ -92,7 +91,7 @@ class FinanceRepository(
         )
     }
 
-    fun observeTransactionsForYear(userId: String, year: Int): Flow<List<FinanceTransaction>> = flow {
+    override fun observeTransactionsForYear(userId: String, year: Int): Flow<List<FinanceTransaction>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "User mismatch" }
         val path = "users/$uid/transactions"
@@ -114,7 +113,7 @@ class FinanceRepository(
         )
     }
 
-    suspend fun ensureUserInitialized(userId: String): Result<Unit> {
+    override suspend fun ensureUserInitialized(userId: String): Result<Unit> {
         var path = "users/$userId"
         return try {
             val uid = requireUserId()
@@ -160,6 +159,8 @@ class FinanceRepository(
                                 "colorHex" to tpl.colorHex,
                                 "sortOrder" to tpl.sortOrder,
                                 "archived" to false,
+                                "recurring" to tpl.recurring,
+                                "loan" to tpl.loan,
                                 "createdAt" to FieldValue.serverTimestamp(),
                                 "updatedAt" to FieldValue.serverTimestamp()
                             )
@@ -200,7 +201,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun updateCurrencyAndTarget(
+    override suspend fun updateCurrencyAndTarget(
         userId: String,
         currencyCode: String,
         monthlyTargetBudget: Double
@@ -227,7 +228,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun updateProfileAndSettings(
+    override suspend fun updateProfileAndSettings(
         userId: String,
         displayName: String,
         profileRole: String,
@@ -263,7 +264,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun saveTransaction(
+    override suspend fun saveTransaction(
         userId: String,
         existingId: String?,
         amount: Double,
@@ -271,7 +272,9 @@ class FinanceRepository(
         categoryId: String,
         dateMillis: Long,
         paymentMethod: PaymentMethod,
-        note: String
+        note: String,
+        recurring: Boolean,
+        loan: Boolean
     ): Result<Unit> {
         var path = "users/$userId/transactions"
         return try {
@@ -299,6 +302,8 @@ class FinanceRepository(
                         "year" to yr,
                         "paymentMethod" to paymentMethod.name,
                         "note" to cleanNote,
+                        "recurring" to recurring,
+                        "loan" to loan,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -316,6 +321,8 @@ class FinanceRepository(
                         "year" to yr,
                         "paymentMethod" to paymentMethod.name,
                         "note" to cleanNote,
+                        "recurring" to recurring,
+                        "loan" to loan,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
@@ -333,7 +340,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun deleteTransaction(userId: String, transactionId: String): Result<Unit> {
+    override suspend fun deleteTransaction(userId: String, transactionId: String): Result<Unit> {
         val path = "users/$userId/transactions/$transactionId"
         return try {
             val uid = requireUserId()
@@ -349,7 +356,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun setCategoryBudget(
+    override suspend fun setCategoryBudget(
         userId: String,
         yearMonth: String,
         categoryId: String,
@@ -392,7 +399,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun copyPreviousMonthBudgets(
+    override suspend fun copyPreviousMonthBudgets(
         userId: String,
         fromYearMonth: String,
         toYearMonth: String
@@ -444,14 +451,118 @@ class FinanceRepository(
         }
     }
 
-    suspend fun saveCategory(
+    override suspend fun applyRecurringAndLoanEntries(
+        userId: String,
+        fromYearMonth: String,
+        toYearMonth: String
+    ): Result<Int> {
+        val path = "users/$userId/transactions"
+        return try {
+            val uid = requireUserId()
+            check(uid == userId)
+            val targetKey = YearMonthKey.parse(toYearMonth) ?: throw IllegalArgumentException("Invalid yearMonth")
+
+            val categories = categoriesCol(uid).get().await().toObjects(FinanceCategory::class.java)
+            val categoriesById = categories.associateBy { it.id }
+
+            val currentTxs = transactionsCol(uid).whereEqualTo("yearMonth", toYearMonth).get().await()
+                .toObjects(FinanceTransaction::class.java)
+            val existingSignatures = currentTxs.map {
+                "${it.categoryId}|${it.type}|${it.note.trim().lowercase()}"
+            }.toMutableSet()
+            val existingCategoryIds = currentTxs.map { it.categoryId }.toMutableSet()
+
+            val prevTxs = transactionsCol(uid).whereEqualTo("yearMonth", fromYearMonth).get().await()
+                .toObjects(FinanceTransaction::class.java)
+                .filter { tx ->
+                    val cat = categoriesById[tx.categoryId]
+                    tx.recurring || tx.loan || (cat != null && (cat.recurring || cat.loan))
+                }
+
+            val toCreate = mutableListOf<Map<String, Any>>()
+            prevTxs.forEach { prev ->
+                val cat = categoriesById[prev.categoryId]
+                val isRec = prev.recurring || (cat?.recurring == true)
+                val isLn = prev.loan || (cat?.loan == true)
+                val sig = "${prev.categoryId}|${prev.type}|${prev.note.trim().lowercase()}"
+                if (sig !in existingSignatures) {
+                    existingSignatures += sig
+                    existingCategoryIds += prev.categoryId
+                    val shiftedMillis = DateUtils.shiftDayIntoMonth(prev.dateMillis, targetKey)
+                    toCreate += mapOf(
+                        "amount" to prev.amount,
+                        "type" to prev.type,
+                        "categoryId" to prev.categoryId,
+                        "dateMillis" to shiftedMillis,
+                        "yearMonth" to toYearMonth,
+                        "year" to targetKey.year.toLong(),
+                        "paymentMethod" to prev.paymentMethod,
+                        "note" to prev.note.trim().take(160),
+                        "recurring" to isRec,
+                        "loan" to isLn,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                }
+            }
+
+            // Also materialize active fixed/loan categories that have an allocated budget this month if not yet deducted
+            val targetBudgets = budgetsCol(uid).whereEqualTo("yearMonth", toYearMonth).get().await()
+                .toObjects(MonthlyBudget::class.java)
+                .associateBy { it.categoryId }
+
+            categories.filter { !it.archived && (it.recurring || it.loan) }.forEach { cat ->
+                if (cat.id !in existingCategoryIds) {
+                    val budgetAmt = targetBudgets[cat.id]?.allocatedAmount ?: 0.0
+                    if (budgetAmt > 0.0) {
+                        existingCategoryIds += cat.id
+                        val defaultNote = if (cat.loan) "Monthly loan deduction" else "Monthly fixed deduction"
+                        toCreate += mapOf(
+                            "amount" to budgetAmt,
+                            "type" to cat.type,
+                            "categoryId" to cat.id,
+                            "dateMillis" to DateUtils.firstDayNoonMillis(targetKey),
+                            "yearMonth" to toYearMonth,
+                            "year" to targetKey.year.toLong(),
+                            "paymentMethod" to PaymentMethod.BANK.name,
+                            "note" to defaultNote,
+                            "recurring" to cat.recurring,
+                            "loan" to cat.loan,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    }
+                }
+            }
+
+            toCreate.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { payload ->
+                    val docId = "tx_${UUID.randomUUID().toString().replace("-", "").take(20)}"
+                    batch.set(transactionsCol(uid).document(docId), payload)
+                }
+                batch.commit().await()
+            }
+
+            Result.success(toCreate.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun saveCategory(
         userId: String,
         existingId: String?,
         name: String,
         type: EntryType,
         iconKey: String,
         colorHex: Long,
-        sortOrder: Long
+        sortOrder: Long,
+        recurring: Boolean,
+        loan: Boolean
     ): Result<Unit> {
         var path = "users/$userId/categories"
         return try {
@@ -473,6 +584,8 @@ class FinanceRepository(
                         "colorHex" to colorHex,
                         "sortOrder" to sortOrder.coerceIn(0L, 10000L),
                         "archived" to false,
+                        "recurring" to recurring,
+                        "loan" to loan,
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -486,6 +599,8 @@ class FinanceRepository(
                         "type" to type.name,
                         "iconKey" to cleanIcon,
                         "colorHex" to colorHex,
+                        "recurring" to recurring,
+                        "loan" to loan,
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 ).await()
@@ -503,7 +618,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun setCategoryArchived(userId: String, categoryId: String, archived: Boolean): Result<Unit> {
+    override suspend fun setCategoryArchived(userId: String, categoryId: String, archived: Boolean): Result<Unit> {
         val path = "users/$userId/categories/$categoryId"
         return try {
             val uid = requireUserId()
@@ -523,7 +638,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun deleteCategory(userId: String, categoryId: String): Result<Unit> {
+    override suspend fun deleteCategory(userId: String, categoryId: String): Result<Unit> {
         val path = "users/$userId/categories/$categoryId"
         return try {
             val uid = requireUserId()
@@ -539,7 +654,7 @@ class FinanceRepository(
         }
     }
 
-    suspend fun resetMonthEntries(
+    override suspend fun resetMonthEntries(
         userId: String,
         yearMonth: String,
         resetBudgets: Boolean
@@ -576,9 +691,9 @@ class FinanceRepository(
         }
     }
 
-    suspend fun clearAllEntries(
+    override suspend fun clearAllEntries(
         userId: String,
-        clearBudgets: Boolean = false
+        clearBudgets: Boolean
     ): Result<Int> {
         var path = "users/$userId/transactions"
         return try {

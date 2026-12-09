@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -72,7 +73,8 @@ fun BudgetsTab(
     onNextMonth: () -> Unit,
     onUpdateCategoryBudget: (String, Double) -> Unit,
     onCopyPreviousMonth: () -> Unit,
-    onSaveCategory: (existingId: String?, name: String, type: EntryType, iconKey: String, colorHex: Long, () -> Unit) -> Unit,
+    onApplyRecurringAndLoans: () -> Unit,
+    onSaveCategory: (existingId: String?, name: String, type: EntryType, iconKey: String, colorHex: Long, recurring: Boolean, loan: Boolean, () -> Unit) -> Unit,
     onArchiveCategory: (String, Boolean) -> Unit,
     onDeleteCategory: (String) -> Unit,
     onOpenCategoryManager: () -> Unit,
@@ -231,22 +233,41 @@ fun BudgetsTab(
 
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            Button(
-                                onClick = {
-                                    editingCategory = null
-                                    showCategoryEditor = true
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("add_category_button")
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(strings.addCategory, maxLines = 1)
+                                FilledTonalButton(
+                                    onClick = onApplyRecurringAndLoans,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("budgets_deduct_recurring_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Repeat,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(strings.applyRecurringLoansLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Button(
+                                    onClick = {
+                                        editingCategory = null
+                                        showCategoryEditor = true
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("add_category_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(strings.addCategory, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
@@ -314,8 +335,19 @@ fun BudgetsTab(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Spacer(modifier = Modifier.height(2.dp))
+                                    val subLine = buildString {
+                                        append("${strings.spentLabel} ${formatCurrency(row.spentThisMonth, currency)}")
+                                        if (row.category.recurring) {
+                                            append(" · ")
+                                            append(strings.recurringLabel)
+                                        }
+                                        if (row.category.loan) {
+                                            append(" · ")
+                                            append(strings.loanLabel)
+                                        }
+                                    }
                                     Text(
-                                        text = "${strings.spentLabel} ${formatCurrency(row.spentThisMonth, currency)}",
+                                        text = subLine,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (over) finColors.danger else MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,
@@ -412,8 +444,8 @@ fun BudgetsTab(
         CategoryEditorDialog(
             existing = editingCategory,
             onDismiss = { showCategoryEditor = false },
-            onSave = { name, type, iconKey, colorHex ->
-                onSaveCategory(editingCategory?.id, name, type, iconKey, colorHex) {
+            onSave = { name, type, iconKey, colorHex, recurring, loan ->
+                onSaveCategory(editingCategory?.id, name, type, iconKey, colorHex, recurring, loan) {
                     showCategoryEditor = false
                 }
             },

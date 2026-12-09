@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Card
@@ -101,8 +102,9 @@ fun MainDashboard(
     onOpenCategoryManager: () -> Unit,
     onOpenResetMonth: () -> Unit,
     onCopyPreviousMonthBudgets: () -> Unit,
+    onApplyRecurringAndLoans: () -> Unit,
     onUpdateCategoryBudget: (String, Double) -> Unit,
-    onSaveCategory: (existingId: String?, name: String, type: EntryType, iconKey: String, colorHex: Long, () -> Unit) -> Unit,
+    onSaveCategory: (existingId: String?, name: String, type: EntryType, iconKey: String, colorHex: Long, recurring: Boolean, loan: Boolean, () -> Unit) -> Unit,
     onArchiveCategory: (String, Boolean) -> Unit,
     onDeleteCategory: (String) -> Unit,
     onEditTransaction: (FinanceTransaction) -> Unit,
@@ -250,6 +252,22 @@ fun MainDashboard(
                                         color = MaterialTheme.colorScheme.onPrimary
                                     )
                                 }
+                            }
+                            if (stats.recurringExpenseTotal > 0.0 || stats.loanExpenseTotal > 0.0) {
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Text(
+                                    text = buildString {
+                                        if (stats.recurringExpenseTotal > 0.0) {
+                                            append("${strings.recurringLabel}: ${formatCurrency(stats.recurringExpenseTotal, currency)}")
+                                        }
+                                        if (stats.loanExpenseTotal > 0.0) {
+                                            if (isNotEmpty()) append(" · ")
+                                            append("${strings.loanLabel}: ${formatCurrency(stats.loanExpenseTotal, currency)}")
+                                        }
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
+                                )
                             }
                         }
                     }
@@ -671,6 +689,20 @@ fun MainDashboard(
                                     Text(strings.profileSectionTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
+                            FilledTonalButton(
+                                onClick = onApplyRecurringAndLoans,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("home_insights_deduct_recurring_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Repeat,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(strings.applyRecurringLoansLabel)
+                            }
                             OutlinedButton(
                                 onClick = onOpenResetMonth,
                                 modifier = Modifier
@@ -715,8 +747,8 @@ fun MainDashboard(
         CategoryEditorDialog(
             existing = editingCategory,
             onDismiss = { showCategoryEditor = false },
-            onSave = { name, type, iconKey, colorHex ->
-                onSaveCategory(editingCategory?.id, name, type, iconKey, colorHex) {
+            onSave = { name, type, iconKey, colorHex, recurring, loan ->
+                onSaveCategory(editingCategory?.id, name, type, iconKey, colorHex, recurring, loan) {
                     showCategoryEditor = false
                 }
             },
@@ -880,7 +912,17 @@ private fun FeaturedBentoBudgetCard(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = "${strings.spentLabel}: ${formatCurrency(row.spentThisMonth, currency)}",
+                        text = buildString {
+                            append("${strings.spentLabel}: ${formatCurrency(row.spentThisMonth, currency)}")
+                            if (row.category.recurring) {
+                                append(" · ")
+                                append(strings.recurringLabel)
+                            }
+                            if (row.category.loan) {
+                                append(" · ")
+                                append(strings.loanLabel)
+                            }
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (over) finColors.danger else MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -1029,7 +1071,11 @@ private fun BentoBudgetCard(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "${strings.spentLabel}: ${formatCurrency(row.spentThisMonth, currency)}",
+                    text = buildString {
+                        append("${strings.spentLabel}: ${formatCurrency(row.spentThisMonth, currency)}")
+                        if (row.category.recurring) append(" · Fixed")
+                        if (row.category.loan) append(" · Loan")
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (over) finColors.danger else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -1181,10 +1227,19 @@ private fun RecentExpenseCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                val strings = LocalAppStrings.current
                 val sub = buildString {
                     append(DateUtils.formatFullDate(tx.dateMillis))
                     append(" · ")
                     append(tx.method().label)
+                    if (tx.recurring || category?.recurring == true) {
+                        append(" · ")
+                        append(strings.recurringLabel)
+                    }
+                    if (tx.loan || category?.loan == true) {
+                        append(" · ")
+                        append(strings.loanLabel)
+                    }
                     if (tx.note.isNotBlank()) {
                         append(" · ")
                         append(tx.note)

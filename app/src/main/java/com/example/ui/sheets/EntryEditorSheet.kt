@@ -21,9 +21,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -79,7 +83,9 @@ fun EntryEditorSheet(
         categoryId: String,
         dateMillis: Long,
         paymentMethod: PaymentMethod,
-        note: String
+        note: String,
+        recurring: Boolean,
+        loan: Boolean
     ) -> Unit,
     onDelete: (String) -> Unit
 ) {
@@ -110,8 +116,18 @@ fun EntryEditorSheet(
     var selectedCategoryId by remember(editingTransaction) {
         mutableStateOf(editingTransaction?.categoryId ?: "")
     }
+    var recurring by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.recurring ?: false)
+    }
+    var loan by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.loan ?: false)
+    }
+    var scheduleManuallyEdited by remember(editingTransaction) {
+        mutableStateOf(editingTransaction != null)
+    }
     var errorText by remember { mutableStateOf<String?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val matchingCategories = remember(categories, entryType) {
         categories.filter { it.entryType() == entryType && !it.archived }
@@ -119,7 +135,12 @@ fun EntryEditorSheet(
 
     LaunchedEffect(entryType, matchingCategories) {
         if (matchingCategories.none { it.id == selectedCategoryId }) {
-            selectedCategoryId = matchingCategories.firstOrNull()?.id ?: ""
+            val firstCat = matchingCategories.firstOrNull()
+            selectedCategoryId = firstCat?.id ?: ""
+            if (editingTransaction == null && !scheduleManuallyEdited && firstCat != null) {
+                recurring = firstCat.recurring
+                loan = firstCat.loan
+            }
         }
     }
 
@@ -148,7 +169,7 @@ fun EntryEditorSheet(
                 )
                 if (editingTransaction != null) {
                     IconButton(
-                        onClick = { onDelete(editingTransaction.id) },
+                        onClick = { showDeleteConfirm = true },
                         modifier = Modifier
                             .size(48.dp)
                             .testTag("delete_entry_button")
@@ -251,6 +272,11 @@ fun EntryEditorSheet(
                             selected = selected,
                             onClick = {
                                 selectedCategoryId = cat.id
+                                if (editingTransaction == null) {
+                                    recurring = cat.recurring
+                                    loan = cat.loan
+                                    scheduleManuallyEdited = false
+                                }
                                 errorText = null
                             },
                             label = { Text(cat.name) },
@@ -264,6 +290,51 @@ fun EntryEditorSheet(
                             }
                         )
                     }
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = strings.deductionOptionsLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    FilterChip(
+                        selected = recurring,
+                        onClick = {
+                            recurring = !recurring
+                            scheduleManuallyEdited = true
+                        },
+                        label = { Text(strings.recurringLabel) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Repeat,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("entry_recurring_chip")
+                    )
+                    FilterChip(
+                        selected = loan,
+                        onClick = {
+                            loan = !loan
+                            scheduleManuallyEdited = true
+                        },
+                        label = { Text(strings.loanLabel) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.AccountBalance,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("entry_loan_chip")
+                    )
                 }
             }
 
@@ -325,7 +396,9 @@ fun EntryEditorSheet(
                                 selectedCategoryId,
                                 dateMillis,
                                 paymentMethod,
-                                note
+                                note,
+                                recurring,
+                                loan
                             )
                         }
                     }
@@ -341,6 +414,34 @@ fun EntryEditorSheet(
 
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+
+    if (showDeleteConfirm && editingTransaction != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(strings.deleteEntryConfirmTitle) },
+            text = { Text(strings.deleteEntryConfirmBody) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirm = false
+                        onDelete(editingTransaction.id)
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    ),
+                    modifier = Modifier.testTag("confirm_delete_entry_button")
+                ) {
+                    Text(strings.deleteLabel)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(strings.cancel)
+                }
+            }
+        )
     }
 
     if (showDatePicker) {
@@ -361,7 +462,7 @@ fun EntryEditorSheet(
             },
             dismissButton = {
                 TextButton(onClick = { showDatePicker = false }) {
-                    Text("Cancel")
+                    Text(strings.cancel)
                 }
             }
         ) {

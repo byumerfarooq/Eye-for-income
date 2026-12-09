@@ -130,6 +130,8 @@ test("Categories: owner CRUD, immutable createdAt, and validation bounds", async
       colorHex: 0xFF0E5A43,
       sortOrder: 1,
       archived: false,
+      recurring: true,
+      loan: false,
       createdAt: created,
       updatedAt: created,
     })
@@ -142,7 +144,16 @@ test("Categories: owner CRUD, immutable createdAt, and validation bounds", async
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).collection("categories").doc("cat_groceries").update({
       name: "Organic Groceries",
+      loan: true,
       updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject non-boolean recurring flag
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("categories").doc("cat_groceries").update({
+      recurring: "yes",
+      updatedAt: new Date(Date.now() - 800),
     })
   );
 
@@ -230,6 +241,8 @@ test("Transactions: owner create, year query, update, delete, and cross-user iso
       year: 2026,
       paymentMethod: "CARD",
       note: "Weekly market",
+      recurring: false,
+      loan: true,
       createdAt: created,
       updatedAt: created,
     })
@@ -244,7 +257,16 @@ test("Transactions: owner create, year query, update, delete, and cross-user iso
     aliceDb.collection("users").doc(ALICE_UID).collection("transactions").doc("tx_1").update({
       amount: 48.0,
       note: "Weekly market + snacks",
+      recurring: true,
       updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject non-boolean loan flag
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("transactions").doc("tx_1").update({
+      loan: "true",
+      updatedAt: new Date(Date.now() - 800),
     })
   );
 

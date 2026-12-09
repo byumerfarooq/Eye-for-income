@@ -203,10 +203,24 @@ fun MonthlyTab(
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
+                                        val entryLabel = if (summary.transactionCount == 1) "1 entry" else "${summary.transactionCount} entries"
+                                        val subText = buildString {
+                                            append(entryLabel)
+                                            if (summary.category.recurring) {
+                                                append(" · ")
+                                                append(strings.recurringLabel)
+                                            }
+                                            if (summary.category.loan) {
+                                                append(" · ")
+                                                append(strings.loanLabel)
+                                            }
+                                        }
                                         Text(
-                                            text = if (summary.transactionCount == 1) "1 entry" else "${summary.transactionCount} entries",
+                                            text = subText,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
@@ -362,6 +376,7 @@ private fun MonthlyHeroCard(
     currency: CurrencyOption
 ) {
     val finColors = LocalFinControlColors.current
+    val strings = LocalAppStrings.current
     val remainingColor = if (stats.remainingBudget >= 0.0) {
         MaterialTheme.colorScheme.onPrimary
     } else {
@@ -419,7 +434,7 @@ private fun MonthlyHeroCard(
                     )
                 }
             }
-            if (stats.totalIncome > 0.0) {
+            if (stats.totalIncome > 0.0 || stats.recurringExpenseTotal > 0.0 || stats.loanExpenseTotal > 0.0) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Box(
                     modifier = Modifier
@@ -428,20 +443,38 @@ private fun MonthlyHeroCard(
                         .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f))
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
+                if (stats.totalIncome > 0.0) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${strings.incomeLabel}: ${formatCurrency(stats.totalIncome, currency)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
+                        )
+                        Text(
+                            text = "${strings.netLabel}: ${formatCurrency(stats.netCashflow, currency)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = if (stats.netCashflow >= 0.0) MaterialTheme.colorScheme.onPrimary else finColors.warning
+                        )
+                    }
+                }
+                if (stats.recurringExpenseTotal > 0.0 || stats.loanExpenseTotal > 0.0) {
+                    Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Income: ${formatCurrency(stats.totalIncome, currency)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-                    )
-                    Text(
-                        text = "Net: ${formatCurrency(stats.netCashflow, currency)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = if (stats.netCashflow >= 0.0) MaterialTheme.colorScheme.onPrimary else finColors.warning
+                        text = buildString {
+                            if (stats.recurringExpenseTotal > 0.0) {
+                                append("${strings.recurringLabel}: ${formatCurrency(stats.recurringExpenseTotal, currency)}")
+                            }
+                            if (stats.loanExpenseTotal > 0.0) {
+                                if (isNotEmpty()) append(" · ")
+                                append("${strings.loanLabel}: ${formatCurrency(stats.loanExpenseTotal, currency)}")
+                            }
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
                     )
                 }
             }

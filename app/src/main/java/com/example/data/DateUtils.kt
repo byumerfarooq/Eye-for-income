@@ -103,4 +103,34 @@ object DateUtils {
         val cal = Calendar.getInstance().apply { timeInMillis = millis }
         return cal.get(Calendar.MONTH) + 1
     }
+
+    fun shiftDayIntoMonth(sourceMillis: Long, targetYearMonth: YearMonthKey): Long {
+        val srcCal = Calendar.getInstance().apply { timeInMillis = sourceMillis }
+        val desiredDay = srcCal.get(Calendar.DAY_OF_MONTH)
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, targetYearMonth.year)
+            set(Calendar.MONTH, targetYearMonth.month - 1)
+            set(Calendar.DAY_OF_MONTH, 1)
+            val maxDay = getActualMaximum(Calendar.DAY_OF_MONTH)
+            set(Calendar.DAY_OF_MONTH, desiredDay.coerceIn(1, maxDay))
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return cal.timeInMillis
+    }
+
+    fun firstDayNoonMillis(targetYearMonth: YearMonthKey): Long {
+        val cal = Calendar.getInstance().apply {
+            set(Calendar.YEAR, targetYearMonth.year)
+            set(Calendar.MONTH, targetYearMonth.month - 1)
+            set(Calendar.DAY_OF_MONTH, 1)
+            set(Calendar.HOUR_OF_DAY, 12)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        return cal.timeInMillis
+    }
 }

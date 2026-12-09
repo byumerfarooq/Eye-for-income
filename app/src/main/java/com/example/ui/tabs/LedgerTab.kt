@@ -314,6 +314,7 @@ private fun DailyGroupCard(
                 val cat = categoriesMap[tx.categoryId]
                 val catColor = Color(cat?.colorHex ?: 0xFF475569L)
                 val isIncome = tx.entryType() == EntryType.INCOME
+                val strings = LocalAppStrings.current
 
                 Row(
                     modifier = Modifier
@@ -350,6 +351,14 @@ private fun DailyGroupCard(
                         )
                         val meta = buildString {
                             append(tx.method().label)
+                            if (tx.recurring || cat?.recurring == true) {
+                                append(" · ")
+                                append(strings.recurringLabel)
+                            }
+                            if (tx.loan || cat?.loan == true) {
+                                append(" · ")
+                                append(strings.loanLabel)
+                            }
                             if (tx.note.isNotBlank()) {
                                 append(" · ")
                                 append(tx.note)
