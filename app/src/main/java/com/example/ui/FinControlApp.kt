@@ -2,20 +2,31 @@ package com.example.ui
 
 import android.content.Intent
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -28,18 +39,19 @@ import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -49,6 +61,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -62,14 +75,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -77,9 +95,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.R
+import com.example.auth.AppThemeMode
 import com.example.auth.AuthHelper
 import com.example.auth.LocalSessionStore
 import com.example.auth.StorageMode
+import com.example.data.EntryType
 import com.example.data.FinanceDataSource
 import com.example.data.FinanceRepository
 import com.example.data.FinanceTransaction
@@ -104,6 +124,7 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.launch
 
 enum class FinControlTab(
     val selectedIcon: ImageVector,
@@ -133,6 +154,7 @@ fun AppContent() {
     val sessionStore = remember(context) { LocalSessionStore.getInstance(context) }
     val storageMode by sessionStore.storageMode.collectAsStateWithLifecycle()
     val localSession by sessionStore.localSession.collectAsStateWithLifecycle()
+    val themeMode by sessionStore.themeMode.collectAsStateWithLifecycle()
     val roomDataSource = remember(context) {
         RoomFinanceDataSource(LocalFinanceDatabase.getInstance(context).financeDao())
     }
@@ -151,21 +173,7 @@ fun AppContent() {
     val activeGoogleUser = currentGoogleUser
 
     when {
-        storageMode == StorageMode.LOCAL_DEVICE && activeLocalSession != null -> {
-            val uid = activeLocalSession.userId
-            key("local_$uid") {
-                FinControlShell(
-                    currentUserId = uid,
-                    userEmail = activeLocalSession.email,
-                    storageMode = StorageMode.LOCAL_DEVICE,
-                    dataSource = roomDataSource,
-                    onSignOut = { sessionStore.signOutLocal() },
-                    onSwitchStorageMode = { sessionStore.resetStorageChoice() }
-                )
-            }
-        }
-
-        storageMode != StorageMode.LOCAL_DEVICE && activeGoogleUser != null -> {
+        storageMode == StorageMode.GOOGLE_CLOUD && activeGoogleUser != null -> {
             val uid = activeGoogleUser.uid
             key("cloud_$uid") {
                 val databaseId = context.getString(R.string.firestore_database_id)
@@ -176,11 +184,110 @@ fun AppContent() {
                     currentUserId = uid,
                     userEmail = activeGoogleUser.email,
                     storageMode = StorageMode.GOOGLE_CLOUD,
+                    themeMode = themeMode,
+                    onChangeThemeMode = { sessionStore.setThemeMode(it) },
                     dataSource = cloudRepo,
-                    onSignOut = { AuthHelper.signOut(credentialManager, scope) },
-                    onSwitchStorageMode = {
-                        sessionStore.resetStorageChoice()
+                    onSignOut = {
+                        sessionStore.setStorageMode(StorageMode.LOCAL_DEVICE)
                         AuthHelper.signOut(credentialManager, scope)
+                    },
+                    onBackupLocalToGoogleCloud = {},
+                    onRestoreFromGoogleCloud = {},
+                    onSwitchToGoogleCloud = {},
+                    onSwitchToLocal = {
+                        sessionStore.setStorageMode(StorageMode.LOCAL_DEVICE)
+                    }
+                )
+            }
+        }
+
+        activeLocalSession != null -> {
+            val uid = activeLocalSession.userId
+            key("local_$uid") {
+                val databaseId = context.getString(R.string.firestore_database_id)
+                val cloudRepo = remember(databaseId) {
+                    FinanceRepository(FirebaseFirestore.getInstance(databaseId))
+                }
+                FinControlShell(
+                    currentUserId = uid,
+                    userEmail = activeLocalSession.email,
+                    storageMode = StorageMode.LOCAL_DEVICE,
+                    themeMode = themeMode,
+                    onChangeThemeMode = { sessionStore.setThemeMode(it) },
+                    dataSource = roomDataSource,
+                    onSignOut = { sessionStore.signOutLocal() },
+                    onBackupLocalToGoogleCloud = { showMessage ->
+                        AuthHelper.onGoogleSignInClicked(
+                            context = context,
+                            credentialManager = credentialManager,
+                            scope = scope,
+                            onAuthSuccess = {
+                                scope.launch {
+                                    val snapResult = roomDataSource.exportLocalSnapshot(uid)
+                                    val snap = snapResult.getOrNull()
+                                    if (snap == null) {
+                                        showMessage(snapResult.exceptionOrNull()?.localizedMessage ?: "Failed to read local data")
+                                        return@launch
+                                    }
+                                    cloudRepo.backupLocalSnapshot(snap)
+                                        .onSuccess { count ->
+                                            showMessage("Backed up $count items to Google Cloud")
+                                        }
+                                        .onFailure { err ->
+                                            showMessage(err.localizedMessage ?: "Cloud backup failed")
+                                        }
+                                }
+                            },
+                            onAuthError = { msg -> showMessage(msg) }
+                        )
+                    },
+                    onRestoreFromGoogleCloud = { showMessage ->
+                        AuthHelper.onGoogleSignInClicked(
+                            context = context,
+                            credentialManager = credentialManager,
+                            scope = scope,
+                            onAuthSuccess = {
+                                scope.launch {
+                                    cloudRepo.fetchCloudSnapshot()
+                                        .onSuccess { cloudSnap ->
+                                            roomDataSource.importBackupToLocal(uid, cloudSnap)
+                                                .onSuccess {
+                                                    showMessage(
+                                                        "Restored ${cloudSnap.transactions.size} entries and ${cloudSnap.categories.size} categories from Google Cloud"
+                                                    )
+                                                }
+                                                .onFailure { err ->
+                                                    showMessage(err.localizedMessage ?: "Local restore failed")
+                                                }
+                                        }
+                                        .onFailure { err ->
+                                            showMessage(err.localizedMessage ?: "Cloud fetch failed")
+                                        }
+                                }
+                            },
+                            onAuthError = { msg -> showMessage(msg) }
+                        )
+                    },
+                    onSwitchToGoogleCloud = { showMessage ->
+                        AuthHelper.onGoogleSignInClicked(
+                            context = context,
+                            credentialManager = credentialManager,
+                            scope = scope,
+                            onAuthSuccess = {
+                                scope.launch {
+                                    val snap = roomDataSource.exportLocalSnapshot(uid).getOrNull()
+                                    if (snap != null && (snap.transactions.isNotEmpty() || snap.categories.isNotEmpty())) {
+                                        cloudRepo.backupLocalSnapshot(snap)
+                                    }
+                                    currentGoogleUser = Firebase.auth.currentUser
+                                    sessionStore.setStorageMode(StorageMode.GOOGLE_CLOUD)
+                                }
+                            },
+                            onAuthError = { msg -> showMessage(msg) }
+                        )
+                    },
+                    onSwitchToLocal = {
+                        sessionStore.setStorageMode(StorageMode.LOCAL_DEVICE)
                     }
                 )
             }
@@ -188,13 +295,7 @@ fun AppContent() {
 
         else -> {
             AuthScreen(
-                storageMode = storageMode,
                 roomDataSource = roomDataSource,
-                onSelectStorageMode = { mode -> sessionStore.setStorageMode(mode) },
-                onGoogleAuthSuccess = {
-                    sessionStore.setStorageMode(StorageMode.GOOGLE_CLOUD)
-                    currentGoogleUser = Firebase.auth.currentUser
-                },
                 onLocalAuthSuccess = { session ->
                     sessionStore.setLocalSession(session)
                 }
@@ -203,17 +304,26 @@ fun AppContent() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FinControlShell(
     currentUserId: String,
     userEmail: String?,
     storageMode: StorageMode,
+    themeMode: AppThemeMode,
+    onChangeThemeMode: (AppThemeMode) -> Unit,
     dataSource: FinanceDataSource,
     onSignOut: () -> Unit,
-    onSwitchStorageMode: () -> Unit
+    onBackupLocalToGoogleCloud: (showMessage: (String) -> Unit) -> Unit,
+    onRestoreFromGoogleCloud: (showMessage: (String) -> Unit) -> Unit,
+    onSwitchToGoogleCloud: (showMessage: (String) -> Unit) -> Unit,
+    onSwitchToLocal: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
 
     val viewModel: FinControlViewModel = viewModel(
         key = "${storageMode.name}_$currentUserId",
@@ -229,16 +339,28 @@ fun FinControlShell(
 
     var activeTab by rememberSaveable { mutableStateOf(FinControlTab.DASHBOARD) }
     var showEntrySheet by remember { mutableStateOf(false) }
+    var initialEntryType by remember { mutableStateOf(EntryType.EXPENSE) }
     var editingTransaction by remember { mutableStateOf<FinanceTransaction?>(null) }
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showCategoryManager by remember { mutableStateOf(false) }
     var showQuickResetMonthDialog by remember { mutableStateOf(false) }
 
-    if (activeTab != FinControlTab.DASHBOARD) {
-        BackHandler { activeTab = FinControlTab.DASHBOARD }
+    val noOverlayOpen = !showEntrySheet && !showSettingsSheet && !showCategoryManager && !showQuickResetMonthDialog
+    BackHandler(enabled = imeVisible && noOverlayOpen) {
+        keyboardController?.hide()
+        focusManager.clearFocus()
+    }
+    BackHandler(enabled = !imeVisible && activeTab != FinControlTab.DASHBOARD && noOverlayOpen) {
+        activeTab = FinControlTab.DASHBOARD
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val showSnackbar: (String) -> Unit = remember(scope, snackbarHostState) {
+        { msg ->
+            scope.launch { snackbarHostState.showSnackbar(msg) }
+        }
+    }
+
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
             snackbarHostState.showSnackbar(message)
@@ -267,6 +389,11 @@ fun FinControlShell(
     val appLanguage = remember(languageCode) { AppLanguage.fromCode(languageCode) }
     val strings = remember(languageCode) { stringsForLanguage(languageCode) }
     val layoutDirection = if (appLanguage.isRtl) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val isDarkEffective = when (themeMode) {
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
 
     CompositionLocalProvider(
         LocalAppStrings provides strings,
@@ -319,6 +446,19 @@ fun FinControlShell(
                         },
                         actions = {
                             IconButton(
+                                onClick = {
+                                    onChangeThemeMode(
+                                        if (isDarkEffective) AppThemeMode.LIGHT else AppThemeMode.DARK
+                                    )
+                                },
+                                modifier = Modifier.testTag("theme_toggle_button")
+                            ) {
+                                Icon(
+                                    imageVector = if (isDarkEffective) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                    contentDescription = strings.themeLabel
+                                )
+                            }
+                            IconButton(
                                 onClick = { showCategoryManager = true },
                                 modifier = Modifier.testTag("categories_button")
                             ) {
@@ -344,38 +484,21 @@ fun FinControlShell(
                 },
                 bottomBar = {
                     if (!useNavigationRail) {
-                        NavigationBar(
-                            windowInsets = WindowInsets.navigationBars,
-                            containerColor = MaterialTheme.colorScheme.surface
-                        ) {
-                            FinControlTab.entries.forEach { tab ->
-                                val selected = activeTab == tab
-                                val tabLabel = tab.label(strings)
-                                NavigationBarItem(
-                                    selected = selected,
-                                    onClick = { activeTab = tab },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tabLabel
-                                        )
-                                    },
-                                    label = {
-                                        Text(
-                                            text = tabLabel,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    },
-                                    modifier = Modifier.testTag(tab.tag)
-                                )
+                        IosBottomTabBar(
+                            activeTab = activeTab,
+                            strings = strings,
+                            onSelectTab = { tab ->
+                                keyboardController?.hide()
+                                focusManager.clearFocus()
+                                activeTab = tab
                             }
-                        }
+                        )
                     }
                 },
                 floatingActionButton = {
                     FloatingActionButton(
                         onClick = {
+                            initialEntryType = EntryType.EXPENSE
                             editingTransaction = null
                             showEntrySheet = true
                         },
@@ -406,7 +529,11 @@ fun FinControlShell(
                                 val tabLabel = tab.label(strings)
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = { activeTab = tab },
+                                    onClick = {
+                                        keyboardController?.hide()
+                                        focusManager.clearFocus()
+                                        activeTab = tab
+                                    },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
@@ -434,23 +561,21 @@ fun FinControlShell(
                                     userProfile = userProfile,
                                     monthlyOverviewState = monthlyOverviewState,
                                     monthTransactionsState = monthTransactionsState,
-                                    budgetRowsState = budgetRowsState,
                                     categoriesMap = categoriesMap,
                                     currency = currency,
                                     onPreviousMonth = viewModel::selectPreviousMonth,
                                     onNextMonth = viewModel::selectNextMonth,
                                     onOpenLedger = { activeTab = FinControlTab.LEDGER },
                                     onOpenMonthly = { activeTab = FinControlTab.MONTHLY },
+                                    onOpenBudgets = { activeTab = FinControlTab.BUDGETS },
                                     onOpenProfileSettings = { showSettingsSheet = true },
-                                    onOpenCategoryManager = { showCategoryManager = true },
-                                    onOpenResetMonth = { showQuickResetMonthDialog = true },
-                                    onCopyPreviousMonthBudgets = viewModel::copyPreviousMonthBudgets,
-                                    onApplyRecurringAndLoans = viewModel::applyRecurringAndLoanDeductions,
-                                    onUpdateCategoryBudget = viewModel::updateCategoryBudget,
-                                    onSaveCategory = viewModel::saveCategory,
-                                    onArchiveCategory = viewModel::archiveCategory,
-                                    onDeleteCategory = viewModel::deleteCategory,
+                                    onAddIncome = {
+                                        initialEntryType = EntryType.INCOME
+                                        editingTransaction = null
+                                        showEntrySheet = true
+                                    },
                                     onEditTransaction = { tx ->
+                                        initialEntryType = tx.entryType()
                                         editingTransaction = tx
                                         showEntrySheet = true
                                     },
@@ -474,6 +599,7 @@ fun FinControlShell(
                                     onToggleCategoryFilter = viewModel::toggleCategoryFilter,
                                     onToggleTypeFilter = viewModel::setEntryTypeFilter,
                                     onEditTransaction = { tx ->
+                                        initialEntryType = tx.entryType()
                                         editingTransaction = tx
                                         showEntrySheet = true
                                     },
@@ -486,10 +612,17 @@ fun FinControlShell(
                                     selectedMonth = selectedMonth,
                                     overviewState = monthlyOverviewState,
                                     monthTransactionsState = monthTransactionsState,
+                                    categoriesMap = categoriesMap,
                                     currency = currency,
                                     onPreviousMonth = viewModel::selectPreviousMonth,
                                     onNextMonth = viewModel::selectNextMonth,
+                                    onAddIncome = {
+                                        initialEntryType = EntryType.INCOME
+                                        editingTransaction = null
+                                        showEntrySheet = true
+                                    },
                                     onEditTransaction = { tx ->
+                                        initialEntryType = tx.entryType()
                                         editingTransaction = tx
                                         showEntrySheet = true
                                     },
@@ -538,6 +671,7 @@ fun FinControlShell(
         if (showEntrySheet) {
             EntryEditorSheet(
                 editingTransaction = editingTransaction,
+                initialEntryType = initialEntryType,
                 categories = activeCategories,
                 currency = currency,
                 onDismiss = {
@@ -599,6 +733,8 @@ fun FinControlShell(
                 selectedMonthLabel = selectedMonth.displayLabel(),
                 currentCurrency = currency,
                 currentMonthlyTarget = monthlyTarget,
+                themeMode = themeMode,
+                onChangeThemeMode = onChangeThemeMode,
                 onDismiss = { showSettingsSheet = false },
                 onSaveProfileAndPreferences = { name, role, langCode, code, target ->
                     viewModel.updateProfileAndSettings(
@@ -644,15 +780,113 @@ fun FinControlShell(
                         showSettingsSheet = false
                     }
                 },
-                onSwitchStorageMode = {
+                onBackupLocalToGoogleCloud = {
                     showSettingsSheet = false
-                    onSwitchStorageMode()
+                    onBackupLocalToGoogleCloud(showSnackbar)
+                },
+                onRestoreFromGoogleCloud = {
+                    showSettingsSheet = false
+                    onRestoreFromGoogleCloud(showSnackbar)
+                },
+                onSwitchToGoogleCloud = {
+                    showSettingsSheet = false
+                    onSwitchToGoogleCloud(showSnackbar)
+                },
+                onSwitchToLocal = {
+                    showSettingsSheet = false
+                    onSwitchToLocal()
                 },
                 onSignOut = {
                     showSettingsSheet = false
                     onSignOut()
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun IosBottomTabBar(
+    activeTab: FinControlTab,
+    strings: AppStrings,
+    onSelectTab: (FinControlTab) -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceAround,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FinControlTab.entries.forEach { tab ->
+                    val selected = activeTab == tab
+                    val label = tab.label(strings)
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (selected) 1.08f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                            stiffness = Spring.StiffnessMedium
+                        ),
+                        label = "tab_icon_scale"
+                    )
+                    val tint by animateColorAsState(
+                        targetValue = if (selected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        label = "tab_item_color"
+                    )
+                    val interactionSource = remember { MutableInteractionSource() }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 56.dp)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = ripple(bounded = false, radius = 28.dp),
+                                role = Role.Tab,
+                                onClick = { onSelectTab(tab) }
+                            )
+                            .padding(vertical = 6.dp)
+                            .testTag(tab.tag),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                            contentDescription = label,
+                            tint = tint,
+                            modifier = Modifier
+                                .size(24.dp)
+                                .scale(iconScale)
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            lineHeight = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            color = tint,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
     }
 }

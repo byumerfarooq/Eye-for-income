@@ -161,6 +161,9 @@ interface LocalFinanceDao {
     @Query("SELECT * FROM local_budgets WHERE userId = :userId AND yearMonth = :yearMonth")
     suspend fun getBudgetsForMonthOnce(userId: String, yearMonth: String): List<LocalBudgetEntity>
 
+    @Query("SELECT * FROM local_budgets WHERE userId = :userId")
+    suspend fun getAllBudgetsOnce(userId: String): List<LocalBudgetEntity>
+
     @Query("SELECT * FROM local_budgets WHERE userId = :userId AND id = :budgetId LIMIT 1")
     suspend fun getBudgetById(userId: String, budgetId: String): LocalBudgetEntity?
 
@@ -181,6 +184,9 @@ interface LocalFinanceDao {
 
     @Query("SELECT * FROM local_transactions WHERE userId = :userId AND yearMonth = :yearMonth")
     suspend fun getTransactionsForMonthOnce(userId: String, yearMonth: String): List<LocalTransactionEntity>
+
+    @Query("SELECT * FROM local_transactions WHERE userId = :userId")
+    suspend fun getAllTransactionsOnce(userId: String): List<LocalTransactionEntity>
 
     @Query("SELECT * FROM local_transactions WHERE userId = :userId AND id = :txId LIMIT 1")
     suspend fun getTransactionById(userId: String, txId: String): LocalTransactionEntity?

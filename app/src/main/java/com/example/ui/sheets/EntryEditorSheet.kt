@@ -1,17 +1,19 @@
 package com.example.ui.sheets
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -56,6 +59,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -68,11 +73,14 @@ import com.example.data.FinanceTransaction
 import com.example.data.PaymentMethod
 import com.example.ui.components.categoryIconFor
 import com.example.ui.i18n.LocalAppStrings
+import java.util.Calendar
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EntryEditorSheet(
     editingTransaction: FinanceTransaction?,
+    initialEntryType: EntryType = EntryType.EXPENSE,
     categories: List<FinanceCategory>,
     currency: CurrencyOption,
     onDismiss: () -> Unit,
@@ -91,9 +99,12 @@ fun EntryEditorSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val strings = LocalAppStrings.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
 
-    var entryType by remember(editingTransaction) {
-        mutableStateOf(editingTransaction?.entryType() ?: EntryType.EXPENSE)
+    var entryType by remember(editingTransaction, initialEntryType) {
+        mutableStateOf(editingTransaction?.entryType() ?: initialEntryType)
     }
     var amountText by remember(editingTransaction) {
         mutableStateOf(
@@ -147,12 +158,23 @@ fun EntryEditorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
     ) {
+        BackHandler(enabled = !showDatePicker && !showDeleteConfirm) {
+            if (imeVisible) {
+                keyboardController?.hide()
+                focusManager.clearFocus()
+            } else {
+                onDismiss()
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -219,7 +241,11 @@ fun EntryEditorSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .clickable { showDatePicker = true }
+                    .clickable {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
+                        showDatePicker = true
+                    }
                     .testTag("entry_date_button")
             ) {
                 Row(
@@ -389,6 +415,8 @@ fun EntryEditorSheet(
                             errorText = "Please select a category."
                         }
                         else -> {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
                             onSave(
                                 editingTransaction?.id,
                                 parsedAmount,
@@ -445,14 +473,23 @@ fun EntryEditorSheet(
     }
 
     if (showDatePicker) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = dateMillis)
+        val initialUtcMillis = remember(dateMillis) {
+            val localCal = Calendar.getInstance().apply { timeInMillis = dateMillis }
+            Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                clear()
+                set(Calendar.YEAR, localCal.get(Calendar.YEAR))
+                set(Calendar.MONTH, localCal.get(Calendar.MONTH))
+                set(Calendar.DAY_OF_MONTH, localCal.get(Calendar.DAY_OF_MONTH))
+            }.timeInMillis
+        }
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialUtcMillis)
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
                         pickerState.selectedDateMillis?.let { picked ->
-                            dateMillis = DateUtils.normalizeToLocalNoon(picked)
+                            dateMillis = DateUtils.utcPickerMillisToLocalNoon(picked)
                         }
                         showDatePicker = false
                     }

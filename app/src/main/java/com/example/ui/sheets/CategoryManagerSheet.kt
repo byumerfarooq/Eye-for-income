@@ -1,5 +1,6 @@
 package com.example.ui.sheets
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,8 +11,11 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -57,11 +62,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.data.CurrencyOption
 import com.example.data.EntryType
 import com.example.data.FinanceCategory
@@ -70,7 +78,7 @@ import com.example.ui.components.categoryIconFor
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.CategoryChartPalette
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CategoryManagerSheet(
     categories: List<FinanceCategory>,
@@ -81,6 +89,10 @@ fun CategoryManagerSheet(
 ) {
     val strings = LocalAppStrings.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+
     var selectedType by remember { mutableStateOf(EntryType.EXPENSE) }
     var showArchived by remember { mutableStateOf(false) }
     var showEditor by remember { mutableStateOf(false) }
@@ -96,12 +108,23 @@ fun CategoryManagerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = MaterialTheme.colorScheme.surface,
+        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
     ) {
+        BackHandler(enabled = !showEditor && pendingDelete == null) {
+            if (imeVisible) {
+                keyboardController?.hide()
+                focusManager.clearFocus()
+            } else {
+                onDismiss()
+            }
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -347,6 +370,7 @@ fun CategoryManagerSheet(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BudgetAmountDialog(
     title: String,
@@ -357,6 +381,10 @@ fun BudgetAmountDialog(
     onSave: (Double) -> Unit
 ) {
     val strings = LocalAppStrings.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+
     var text by remember(initialAmount) {
         mutableStateOf(if (initialAmount > 0.0) initialAmount.toBigDecimal().stripTrailingZeros().toPlainString() else "")
     }
@@ -364,8 +392,17 @@ fun BudgetAmountDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = false),
         title = { Text(title) },
         text = {
+            BackHandler {
+                if (imeVisible) {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                } else {
+                    onDismiss()
+                }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = subtitle,
@@ -403,6 +440,8 @@ fun BudgetAmountDialog(
                     if (parsed == null || parsed < 0.0) {
                         error = "Enter a valid amount (0 or higher)"
                     } else {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
                         onSave(parsed)
                     }
                 },
@@ -430,6 +469,10 @@ fun CategoryEditorDialog(
     onDelete: (() -> Unit)? = null
 ) {
     val strings = LocalAppStrings.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+
     var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
     var type by remember(existing, defaultType) { mutableStateOf(existing?.entryType() ?: defaultType) }
     var iconKey by remember(existing) { mutableStateOf(existing?.iconKey ?: "shopping_bag") }
@@ -443,10 +486,21 @@ fun CategoryEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnBackPress = false),
         title = { Text(if (existing == null) strings.addCategory else "Edit Category") },
         text = {
+            BackHandler(enabled = !showDeleteConfirm) {
+                if (imeVisible) {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                } else {
+                    onDismiss()
+                }
+            }
             Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
+                modifier = Modifier
+                    .imePadding()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedTextField(
@@ -608,6 +662,8 @@ fun CategoryEditorDialog(
                     if (clean.isEmpty()) {
                         error = "Please enter a category name"
                     } else {
+                        keyboardController?.hide()
+                        focusManager.clearFocus()
                         onSave(clean, type, iconKey, colorHex, recurring, loan)
                     }
                 },

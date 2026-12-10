@@ -11,6 +11,12 @@ enum class StorageMode {
     LOCAL_DEVICE
 }
 
+enum class AppThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
 data class LocalSession(
     val userId: String,
     val email: String,
@@ -26,9 +32,17 @@ class LocalSessionStore(context: Context) {
     private val _localSession = MutableStateFlow(readLocalSession())
     val localSession: StateFlow<LocalSession?> = _localSession.asStateFlow()
 
+    private val _themeMode = MutableStateFlow(readThemeMode())
+    val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
+
     private fun readStorageMode(): StorageMode {
         val raw = prefs.getString(KEY_STORAGE_MODE, StorageMode.UNDECIDED.name)
         return StorageMode.entries.firstOrNull { it.name == raw } ?: StorageMode.UNDECIDED
+    }
+
+    private fun readThemeMode(): AppThemeMode {
+        val raw = prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name)
+        return AppThemeMode.entries.firstOrNull { it.name == raw } ?: AppThemeMode.SYSTEM
     }
 
     private fun readLocalSession(): LocalSession? {
@@ -36,6 +50,11 @@ class LocalSessionStore(context: Context) {
         val email = prefs.getString(KEY_LOCAL_EMAIL, "") ?: ""
         val name = prefs.getString(KEY_LOCAL_NAME, "") ?: ""
         return LocalSession(userId = uid, email = email, displayName = name)
+    }
+
+    fun setThemeMode(mode: AppThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+        _themeMode.value = mode
     }
 
     fun setStorageMode(mode: StorageMode) {
@@ -77,6 +96,7 @@ class LocalSessionStore(context: Context) {
     companion object {
         private const val PREFS_NAME = "eye_for_income_session"
         private const val KEY_STORAGE_MODE = "storage_mode"
+        private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LOCAL_UID = "local_uid"
         private const val KEY_LOCAL_EMAIL = "local_email"
         private const val KEY_LOCAL_NAME = "local_name"

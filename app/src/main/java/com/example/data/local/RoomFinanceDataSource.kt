@@ -1,6 +1,6 @@
 package com.example.data.local
 
-import android.util.Patterns
+import com.example.auth.AuthValidator
 import com.example.auth.LocalSession
 import com.example.data.CurrencyOption
 import com.example.data.DateUtils
@@ -22,9 +22,128 @@ import kotlinx.coroutines.withContext
 import java.util.Date
 import java.util.UUID
 
+data class LocalBackupSnapshot(
+    val profile: UserProfile?,
+    val categories: List<FinanceCategory>,
+    val budgets: List<MonthlyBudget>,
+    val transactions: List<FinanceTransaction>
+)
+
 class RoomFinanceDataSource(
     private val dao: LocalFinanceDao
 ) : FinanceDataSource {
+
+    suspend fun isEmailRegistered(email: String): Boolean = withContext(Dispatchers.IO) {
+        val cleanEmail = AuthValidator.normalizeEmail(email)
+        if (cleanEmail.isEmpty()) false else dao.findAccountByEmail(cleanEmail) != null
+    }
+
+    suspend fun exportLocalSnapshot(userId: String): Result<LocalBackupSnapshot> = withContext(Dispatchers.IO) {
+        try {
+            val profile = dao.getProfileOnce(userId)?.toModel()
+            val categories = dao.getCategoriesOnce(userId).map { it.toModel() }
+            val budgets = dao.getAllBudgetsOnce(userId).map { it.toModel() }
+            val transactions = dao.getAllTransactionsOnce(userId).map { it.toModel() }
+            Result.success(
+                LocalBackupSnapshot(
+                    profile = profile,
+                    categories = categories,
+                    budgets = budgets,
+                    transactions = transactions
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun importBackupToLocal(
+        userId: String,
+        snapshot: LocalBackupSnapshot
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val now = System.currentTimeMillis()
+            snapshot.profile?.let { prof ->
+                dao.upsertProfile(
+                    LocalProfileEntity(
+                        userId = userId,
+                        displayName = prof.displayName.take(50),
+                        profileRole = prof.profileRole.ifBlank { "Personal" }.take(40),
+                        languageCode = prof.languageCode.ifBlank { "en" },
+                        currencyCode = prof.currencyCode.ifBlank { "USD" },
+                        monthlyTargetBudget = prof.monthlyTargetBudget.coerceIn(0.0, 1_000_000_000.0),
+                        seededDefaults = true,
+                        createdAtMillis = prof.createdAt?.toDate()?.time ?: now,
+                        updatedAtMillis = now
+                    )
+                )
+            }
+            if (snapshot.categories.isNotEmpty()) {
+                dao.upsertCategories(
+                    snapshot.categories.map { cat ->
+                        LocalCategoryEntity(
+                            id = cat.id,
+                            userId = userId,
+                            name = cat.name,
+                            type = cat.type,
+                            iconKey = cat.iconKey,
+                            colorHex = cat.colorHex,
+                            sortOrder = cat.sortOrder,
+                            archived = cat.archived,
+                            recurring = cat.recurring,
+                            loan = cat.loan,
+                            createdAtMillis = cat.createdAt?.toDate()?.time ?: now,
+                            updatedAtMillis = now
+                        )
+                    }
+                )
+            }
+            if (snapshot.budgets.isNotEmpty()) {
+                dao.upsertBudgets(
+                    snapshot.budgets.map { b ->
+                        LocalBudgetEntity(
+                            id = b.id,
+                            userId = userId,
+                            yearMonth = b.yearMonth,
+                            categoryId = b.categoryId,
+                            allocatedAmount = b.allocatedAmount,
+                            createdAtMillis = b.createdAt?.toDate()?.time ?: now,
+                            updatedAtMillis = now
+                        )
+                    }
+                )
+            }
+            if (snapshot.transactions.isNotEmpty()) {
+                dao.upsertTransactions(
+                    snapshot.transactions.map { tx ->
+                        LocalTransactionEntity(
+                            id = tx.id,
+                            userId = userId,
+                            amount = tx.amount,
+                            type = tx.type,
+                            categoryId = tx.categoryId,
+                            dateMillis = tx.dateMillis,
+                            yearMonth = tx.yearMonth,
+                            year = tx.year,
+                            paymentMethod = tx.paymentMethod,
+                            note = tx.note,
+                            recurring = tx.recurring,
+                            loan = tx.loan,
+                            createdAtMillis = tx.createdAt?.toDate()?.time ?: now,
+                            updatedAtMillis = now
+                        )
+                    }
+                )
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 
     suspend fun registerLocalAccount(
         email: String,
@@ -32,16 +151,27 @@ class RoomFinanceDataSource(
         displayName: String
     ): Result<LocalSession> = withContext(Dispatchers.IO) {
         try {
-            val cleanEmail = email.trim().lowercase()
-            require(cleanEmail.isNotEmpty() && Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
-                "Enter a valid email address."
+            val nameErr = AuthValidator.validateDisplayName(displayName)
+            if (nameErr != null) {
+                return@withContext Result.failure(IllegalArgumentException(nameErr))
             }
-            require(password.length >= 6) { "Password must be at least 6 characters." }
-            val cleanName = displayName.trim().take(50).ifEmpty { cleanEmail.substringBefore("@").take(30) }
+            val emailErr = AuthValidator.validateEmail(email)
+            if (emailErr != null) {
+                return@withContext Result.failure(IllegalArgumentException(emailErr))
+            }
+            val passwordErr = AuthValidator.validateNewPassword(password)
+            if (passwordErr != null) {
+                return@withContext Result.failure(IllegalArgumentException(passwordErr))
+            }
+
+            val cleanEmail = AuthValidator.normalizeEmail(email)
+            val cleanName = displayName.trim().take(50)
 
             val existing = dao.findAccountByEmail(cleanEmail)
             if (existing != null) {
-                return@withContext Result.failure(IllegalStateException("An account with this email already exists on this device."))
+                return@withContext Result.failure(
+                    IllegalStateException("An account with this email already exists. Please sign in instead.")
+                )
             }
 
             val uid = "local_${UUID.randomUUID().toString().replace("-", "").take(20)}"
@@ -72,14 +202,17 @@ class RoomFinanceDataSource(
         password: String
     ): Result<LocalSession> = withContext(Dispatchers.IO) {
         try {
-            val cleanEmail = email.trim().lowercase()
-            require(cleanEmail.isNotEmpty() && Patterns.EMAIL_ADDRESS.matcher(cleanEmail).matches()) {
-                "Enter a valid email address."
+            val emailErr = AuthValidator.validateEmail(email)
+            if (emailErr != null) {
+                return@withContext Result.failure(IllegalArgumentException(emailErr))
             }
-            require(password.isNotEmpty()) { "Enter your password." }
+            if (password.isEmpty()) {
+                return@withContext Result.failure(IllegalArgumentException("Please enter your password."))
+            }
 
+            val cleanEmail = AuthValidator.normalizeEmail(email)
             val account = dao.findAccountByEmail(cleanEmail)
-                ?: return@withContext Result.failure(IllegalArgumentException("No local account found for this email."))
+                ?: return@withContext Result.failure(IllegalArgumentException("No account found for this email."))
 
             if (!PasswordHasher.verifyPassword(password, account.passwordSalt, account.passwordHash)) {
                 return@withContext Result.failure(IllegalArgumentException("Incorrect email or password."))

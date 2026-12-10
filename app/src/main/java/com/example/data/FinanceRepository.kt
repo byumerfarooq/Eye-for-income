@@ -726,6 +726,141 @@ class FinanceRepository(
         }
     }
 
+    suspend fun backupLocalSnapshot(
+        snapshot: com.example.data.local.LocalBackupSnapshot
+    ): Result<Int> {
+        var path = "users"
+        return try {
+            val uid = requireUserId()
+            val profileRef = userDoc(uid)
+            path = profileRef.path
+            val prof = snapshot.profile
+            val existingProfileSnap = profileRef.get().await()
+            val profilePayload = mapOf(
+                "userId" to uid,
+                "displayName" to (prof?.displayName?.trim()?.take(50) ?: auth.currentUser?.displayName?.take(50) ?: ""),
+                "profileRole" to (prof?.profileRole?.trim()?.take(40)?.ifEmpty { "Personal" } ?: "Personal"),
+                "languageCode" to (prof?.languageCode ?: "en"),
+                "currencyCode" to (prof?.currencyCode ?: "USD"),
+                "monthlyTargetBudget" to ((prof?.monthlyTargetBudget ?: 2500.0).coerceIn(0.0, 1_000_000_000.0)),
+                "seededDefaults" to true,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (existingProfileSnap.exists()) {
+                profileRef.update(profilePayload).await()
+            } else {
+                profileRef.set(profilePayload + ("createdAt" to FieldValue.serverTimestamp())).await()
+            }
+
+            var syncedCount = 0
+            val catOps = snapshot.categories.map { cat ->
+                val ref = categoriesCol(uid).document(cat.id)
+                ref to mapOf(
+                    "name" to cat.name.trim().take(40).ifEmpty { "Category" },
+                    "type" to cat.type,
+                    "iconKey" to cat.iconKey.ifBlank { "more_horiz" },
+                    "colorHex" to cat.colorHex,
+                    "sortOrder" to cat.sortOrder,
+                    "archived" to cat.archived,
+                    "recurring" to cat.recurring,
+                    "loan" to cat.loan,
+                    "createdAt" to (cat.createdAt ?: FieldValue.serverTimestamp()),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            }
+            catOps.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { (ref, data) -> batch.set(ref, data) }
+                batch.commit().await()
+                syncedCount += chunk.size
+            }
+
+            val budgetOps = snapshot.budgets.map { b ->
+                val ref = budgetsCol(uid).document(b.id)
+                ref to mapOf(
+                    "yearMonth" to b.yearMonth,
+                    "categoryId" to b.categoryId,
+                    "allocatedAmount" to b.allocatedAmount.coerceIn(0.0, 1_000_000_000.0),
+                    "createdAt" to (b.createdAt ?: FieldValue.serverTimestamp()),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            }
+            budgetOps.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { (ref, data) -> batch.set(ref, data) }
+                batch.commit().await()
+                syncedCount += chunk.size
+            }
+
+            val txOps = snapshot.transactions.map { tx ->
+                val ref = transactionsCol(uid).document(tx.id)
+                ref to mapOf(
+                    "amount" to tx.amount.coerceIn(0.01, 1_000_000_000.0),
+                    "type" to tx.type,
+                    "categoryId" to tx.categoryId,
+                    "dateMillis" to tx.dateMillis,
+                    "yearMonth" to tx.yearMonth,
+                    "year" to tx.year,
+                    "paymentMethod" to tx.paymentMethod,
+                    "note" to tx.note.take(160),
+                    "recurring" to tx.recurring,
+                    "loan" to tx.loan,
+                    "createdAt" to (tx.createdAt ?: FieldValue.serverTimestamp()),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            }
+            txOps.chunked(400).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { (ref, data) -> batch.set(ref, data) }
+                batch.commit().await()
+                syncedCount += chunk.size
+            }
+
+            Result.success(syncedCount)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun fetchCloudSnapshot(): Result<com.example.data.local.LocalBackupSnapshot> {
+        var path = "users"
+        return try {
+            val uid = requireUserId()
+            path = "users/$uid"
+            val profSnap = userDoc(uid).get().await()
+            val prof = if (profSnap.exists()) {
+                profSnap.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            } else null
+
+            path = "users/$uid/categories"
+            val cats = categoriesCol(uid).get().await()
+                .toObjects(FinanceCategory::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            path = "users/$uid/budgets"
+            val budgets = budgetsCol(uid).get().await()
+                .toObjects(MonthlyBudget::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            path = "users/$uid/transactions"
+            val txs = transactionsCol(uid).get().await()
+                .toObjects(FinanceTransaction::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+
+            Result.success(
+                com.example.data.local.LocalBackupSnapshot(
+                    profile = prof,
+                    categories = cats,
+                    budgets = budgets,
+                    transactions = txs
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, path)
+            Result.failure(e)
+        }
+    }
+
     private fun handleFlowError(
         error: Throwable,
         operationType: OperationType,

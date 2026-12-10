@@ -19,9 +19,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +51,7 @@ import com.example.data.CategoryMonthlySummary
 import com.example.data.CurrencyOption
 import com.example.data.DateUtils
 import com.example.data.EntryType
+import com.example.data.FinanceCategory
 import com.example.data.FinanceTransaction
 import com.example.data.MonthlyOverviewStats
 import com.example.data.UiState
@@ -68,9 +72,11 @@ fun MonthlyTab(
     selectedMonth: YearMonthKey,
     overviewState: UiState<MonthlyOverviewStats>,
     monthTransactionsState: UiState<List<FinanceTransaction>>,
+    categoriesMap: Map<String, FinanceCategory>,
     currency: CurrencyOption,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    onAddIncome: () -> Unit,
     onEditTransaction: (FinanceTransaction) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -78,6 +84,13 @@ fun MonthlyTab(
     val strings = LocalAppStrings.current
     var highlightedCategoryId by remember { mutableStateOf<String?>(null) }
     var drillDownCategory by remember { mutableStateOf<CategoryMonthlySummary?>(null) }
+
+    val incomeEntries = remember(monthTransactionsState) {
+        (monthTransactionsState as? UiState.Success)?.data
+            ?.filter { it.entryType() == EntryType.INCOME }
+            ?.sortedByDescending { it.dateMillis }
+            .orEmpty()
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -116,7 +129,23 @@ fun MonthlyTab(
             is UiState.Success -> {
                 val stats = overviewState.data
                 item {
-                    MonthlyHeroCard(stats = stats, currency = currency)
+                    MonthlyHeroCard(
+                        stats = stats,
+                        currency = currency,
+                        onAddIncome = onAddIncome
+                    )
+                }
+
+                // Dedicated Income Breakdown section so monthly income is always crystal clear
+                item {
+                    MonthlyIncomeSectionCard(
+                        incomeEntries = incomeEntries,
+                        totalIncome = stats.totalIncome,
+                        categoriesMap = categoriesMap,
+                        currency = currency,
+                        onAddIncome = onAddIncome,
+                        onEditTransaction = onEditTransaction
+                    )
                 }
 
                 item {
@@ -133,7 +162,7 @@ fun MonthlyTab(
                     item {
                         LedgerEmptyState(
                             title = "No category activity yet",
-                            subtitle = "Add expenses in Ledger or set monthly budgets in the Budgets tab to monitor category burn rates.",
+                            subtitle = "Add expenses or set monthly budgets in the Budgets tab to monitor category burn rates.",
                             icon = Icons.Rounded.PieChart
                         )
                     }
@@ -373,7 +402,8 @@ fun MonthlyTab(
 @Composable
 private fun MonthlyHeroCard(
     stats: MonthlyOverviewStats,
-    currency: CurrencyOption
+    currency: CurrencyOption,
+    onAddIncome: () -> Unit
 ) {
     val finColors = LocalFinControlColors.current
     val strings = LocalAppStrings.current
@@ -389,11 +419,34 @@ private fun MonthlyHeroCard(
         color = MaterialTheme.colorScheme.primary
     ) {
         Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                text = "MONTHLY SPEND",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "MONTHLY SPEND",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                )
+                FilledTonalButton(
+                    onClick = onAddIncome,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("monthly_hero_add_income_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = strings.addIncomeLabel,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = formatCurrency(stats.totalExpense, currency),
@@ -434,48 +487,202 @@ private fun MonthlyHeroCard(
                     )
                 }
             }
-            if (stats.totalIncome > 0.0 || stats.recurringExpenseTotal > 0.0 || stats.loanExpenseTotal > 0.0) {
-                Spacer(modifier = Modifier.height(12.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f))
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f))
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Always show Monthly Income and Net Cashflow prominently
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Text(
+                        text = strings.incomeLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+                    )
+                    Text(
+                        text = formatCurrency(stats.totalIncome, currency),
+                        style = LedgerTypography.rowAmount,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = strings.netLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
+                    )
+                    val net = stats.netCashflow
+                    Text(
+                        text = "${if (net >= 0.0) "+" else ""}${formatCurrency(net, currency)}",
+                        style = LedgerTypography.rowAmount,
+                        fontWeight = FontWeight.Bold,
+                        color = if (net >= 0.0) MaterialTheme.colorScheme.onPrimary else finColors.warning
+                    )
+                }
+            }
+
+            if (stats.recurringExpenseTotal > 0.0 || stats.loanExpenseTotal > 0.0) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = buildString {
+                        if (stats.recurringExpenseTotal > 0.0) {
+                            append("${strings.recurringLabel}: ${formatCurrency(stats.recurringExpenseTotal, currency)}")
+                        }
+                        if (stats.loanExpenseTotal > 0.0) {
+                            if (isNotEmpty()) append(" · ")
+                            append("${strings.loanLabel}: ${formatCurrency(stats.loanExpenseTotal, currency)}")
+                        }
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MonthlyIncomeSectionCard(
+    incomeEntries: List<FinanceTransaction>,
+    totalIncome: Double,
+    categoriesMap: Map<String, FinanceCategory>,
+    currency: CurrencyOption,
+    onAddIncome: () -> Unit,
+    onEditTransaction: (FinanceTransaction) -> Unit
+) {
+    val finColors = LocalFinControlColors.current
+    val strings = LocalAppStrings.current
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("monthly_income_breakdown_card")
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                        contentDescription = null,
+                        tint = finColors.income,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = strings.incomeSectionTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Text(
+                    text = formatCurrency(totalIncome, currency),
+                    style = LedgerTypography.rowAmount,
+                    fontWeight = FontWeight.Bold,
+                    color = finColors.income
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            if (incomeEntries.isEmpty()) {
+                Text(
+                    text = strings.noIncomeThisMonth,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                if (stats.totalIncome > 0.0) {
+                FilledTonalButton(
+                    onClick = onAddIncome,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("monthly_empty_add_income_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Add,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(strings.addIncomeLabel)
+                }
+            } else {
+                incomeEntries.forEachIndexed { idx, tx ->
+                    val cat = categoriesMap[tx.categoryId]
+                    val catColor = Color(cat?.colorHex ?: 0xFF0D7C66L)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onEditTransaction(tx) }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = catColor.copy(alpha = 0.14f),
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = categoryIconFor(cat?.iconKey ?: "payments"),
+                                    contentDescription = cat?.name ?: strings.incomeLabel,
+                                    tint = catColor,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = cat?.name ?: strings.incomeLabel,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = buildString {
+                                    append(DateUtils.formatFullDate(tx.dateMillis))
+                                    if (tx.note.isNotBlank()) {
+                                        append(" · ")
+                                        append(tx.note)
+                                    }
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "${strings.incomeLabel}: ${formatCurrency(stats.totalIncome, currency)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f)
-                        )
-                        Text(
-                            text = "${strings.netLabel}: ${formatCurrency(stats.netCashflow, currency)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (stats.netCashflow >= 0.0) MaterialTheme.colorScheme.onPrimary else finColors.warning
+                            text = "+${formatCurrency(tx.amount, currency)}",
+                            style = LedgerTypography.rowAmount,
+                            fontWeight = FontWeight.SemiBold,
+                            color = finColors.income
                         )
                     }
-                }
-                if (stats.recurringExpenseTotal > 0.0 || stats.loanExpenseTotal > 0.0) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = buildString {
-                            if (stats.recurringExpenseTotal > 0.0) {
-                                append("${strings.recurringLabel}: ${formatCurrency(stats.recurringExpenseTotal, currency)}")
-                            }
-                            if (stats.loanExpenseTotal > 0.0) {
-                                if (isNotEmpty()) append(" · ")
-                                append("${strings.loanLabel}: ${formatCurrency(stats.loanExpenseTotal, currency)}")
-                            }
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
-                    )
+                    if (idx < incomeEntries.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    }
                 }
             }
         }
