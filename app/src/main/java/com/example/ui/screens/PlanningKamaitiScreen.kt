@@ -400,12 +400,20 @@ fun PlanningKamaitiScreen(
                         Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(catColor))
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(cat.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
+                                Text(
+                                    text = cat.name,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = xc.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                                 if (cat.recurring) {
-                                    Text("FIXED", fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.purple)
+                                    Text("FIXED", fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.purple, maxLines = 1, softWrap = false)
                                 }
                                 if (cat.loan) {
-                                    Text("LOAN", fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.amber)
+                                    Text("LOAN", fontSize = 8.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.amber, maxLines = 1, softWrap = false)
                                 }
                             }
                             Text(

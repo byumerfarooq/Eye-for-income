@@ -14,17 +14,20 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -618,72 +621,78 @@ private fun XpendMainShell(
         XpendAmbientCanvas {
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val useNavigationRail = maxWidth >= 700.dp
+                val isAiScreen = activeRoute == XpendRoute.AI_CHAT || activeRoute == XpendRoute.AI_VOICE
 
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
-                    contentWindowInsets = WindowInsets.safeDrawing,
+                    contentWindowInsets = WindowInsets.displayCutout,
                     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                     topBar = {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        if (!isAiScreen) {
                             Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .statusBarsPadding()
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                XpendLogoEmblem(size = 34.dp, fontSize = 18.sp, cornerRadius = 10.dp)
-                                Column {
-                                    Text(
-                                        text = strings.brandTitle,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = xc.textPrimary
-                                    )
-                                    Text(
-                                        text = "${currency.code} • ${strings.tagline}",
-                                        fontSize = 10.sp,
-                                        color = xc.textSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    XpendLogoEmblem(size = 34.dp, fontSize = 18.sp, cornerRadius = 10.dp)
+                                    Column {
+                                        Text(
+                                            text = strings.brandTitle,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            color = xc.textPrimary,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            text = "${currency.code} • ${strings.tagline}",
+                                            fontSize = 10.sp,
+                                            color = xc.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
-                            }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = {
-                                        activeRoute = XpendRoute.AI_CHAT
-                                    },
-                                    modifier = Modifier.testTag("top_ai_chat_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.AutoAwesome,
-                                        contentDescription = "AI Assistant",
-                                        tint = xc.purple
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        onChangeThemeMode(if (isDarkEffective) AppThemeMode.LIGHT else AppThemeMode.DARK)
-                                    },
-                                    modifier = Modifier.testTag("theme_toggle_button")
-                                ) {
-                                    Icon(
-                                        imageVector = if (isDarkEffective) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                        contentDescription = strings.themeLabel,
-                                        tint = xc.textPrimary
-                                    )
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = {
+                                            activeRoute = XpendRoute.AI_CHAT
+                                        },
+                                        modifier = Modifier.testTag("top_ai_chat_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AutoAwesome,
+                                            contentDescription = "AI Assistant",
+                                            tint = xc.purple
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            onChangeThemeMode(if (isDarkEffective) AppThemeMode.LIGHT else AppThemeMode.DARK)
+                                        },
+                                        modifier = Modifier.testTag("theme_toggle_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isDarkEffective) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                            contentDescription = strings.themeLabel,
+                                            tint = xc.textPrimary
+                                        )
+                                    }
                                 }
                             }
                         }
                     },
                     bottomBar = {
-                        if (!useNavigationRail && activeRoute != XpendRoute.AI_CHAT && activeRoute != XpendRoute.AI_VOICE) {
+                        if (!useNavigationRail && !isAiScreen && !imeVisible) {
                             XpendIosBottomBar(
                                 activeRoute = activeRoute,
                                 strings = strings,
@@ -701,7 +710,7 @@ private fun XpendMainShell(
                         }
                     },
                     floatingActionButton = {
-                        if (useNavigationRail && activeRoute != XpendRoute.AI_CHAT && activeRoute != XpendRoute.AI_VOICE) {
+                        if (useNavigationRail && !isAiScreen) {
                             FloatingActionButton(
                                 onClick = { showAddChooser = true },
                                 containerColor = xc.purple,
@@ -717,6 +726,7 @@ private fun XpendMainShell(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding)
+                            .then(if (!isAiScreen) Modifier.imePadding() else Modifier)
                     ) {
                         if (useNavigationRail) {
                             NavigationRail(

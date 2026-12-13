@@ -47,7 +47,12 @@ class FinanceRepository(
             userDoc(uid).snapshots()
                 .map { snapshot ->
                     if (!snapshot.exists()) null
-                    else snapshot.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                    else {
+                        val raw = snapshot.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        raw?.copy(
+                            onboardingCompleted = raw.onboardingCompleted || (raw.profileRole.isNotBlank() && raw.profileRole != "Pending")
+                        )
+                    }
                 }
                 .catch { error ->
                     handleFlowError(error, OperationType.GET, path, uid)
@@ -166,9 +171,9 @@ class FinanceRepository(
                     mapOf(
                         "userId" to uid,
                         "displayName" to initialName,
-                        "profileRole" to "Personal",
+                        "profileRole" to "Pending",
                         "languageCode" to "en",
-                        "currencyCode" to "USD",
+                        "currencyCode" to "PKR",
                         "monthlyTargetBudget" to defaultTotal,
                         "seededDefaults" to true,
                         "createdAt" to FieldValue.serverTimestamp(),
@@ -274,16 +279,19 @@ class FinanceRepository(
     }
 
     override suspend fun loadSampleDataset(userId: String): Result<Int> {
+        var path = "users/$userId/transactions"
         return try {
             val uid = requireUserId()
             check(uid == userId)
             val sampleTxs = com.example.data.local.SampleSeedBuilder.buildSampleTransactions(uid)
-            sampleTxs.take(25).chunked(25).forEach { chunk ->
+                .filter { it.status == TxStatus.COMPLETED.name }
+            sampleTxs.chunked(25).forEach { chunk ->
                 val batch = db.batch()
                 chunk.forEach { tx ->
-                    val docId = "tx_${UUID.randomUUID().toString().replace("-", "").take(16)}"
+                    val docRef = transactionsCol(uid).document(tx.id)
+                    path = docRef.path
                     batch.set(
-                        transactionsCol(uid).document(docId),
+                        docRef,
                         mapOf(
                             "amount" to tx.amount.coerceAtLeast(1.0),
                             "type" to tx.type,
@@ -306,6 +314,7 @@ class FinanceRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
             Result.failure(e)
         }
     }

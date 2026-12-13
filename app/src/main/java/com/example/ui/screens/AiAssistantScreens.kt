@@ -31,17 +31,22 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Mic
@@ -60,6 +65,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +80,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -131,12 +138,22 @@ fun AiChatScreen(
         )
     }
 
+    val listState = rememberLazyListState()
+    LaunchedEffect(messages.size, isThinking, pendingDraft != null) {
+        val total = messages.size + (if (isThinking) 1 else 0) + (if (pendingDraft != null) 1 else 0)
+        if (total > 0) {
+            listState.animateScrollToItem(total - 1)
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .imePadding()
             .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -156,12 +173,30 @@ fun AiChatScreen(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = xc.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("AI Financial Assistant", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
-                Text("Always drafts & asks confirmation", fontSize = 10.sp, color = xc.mint)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
+            ) {
+                Text(
+                    text = "AI Assistant",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = xc.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "Always drafts & confirms",
+                    fontSize = 10.sp,
+                    color = xc.mint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             Surface(
                 shape = RoundedCornerShape(12.dp),
@@ -177,7 +212,7 @@ fun AiChatScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Icon(Icons.Rounded.Mic, contentDescription = "Voice", tint = xc.cyan, modifier = Modifier.size(15.dp))
-                    Text("Voice", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
+                    Text("Voice", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = xc.cyan, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -202,6 +237,7 @@ fun AiChatScreen(
                         text = sample,
                         fontSize = 11.sp,
                         color = xc.textSecondary,
+                        maxLines = 1,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                     )
                 }
@@ -210,7 +246,10 @@ fun AiChatScreen(
 
         // Conversation + Draft Card
         LazyColumn(
-            modifier = Modifier.weight(1f),
+            state = listState,
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = true),
             contentPadding = PaddingValues(vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -280,15 +319,15 @@ fun AiChatScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 10.dp),
+                .padding(bottom = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
-                placeholder = { Text("Describe expense, income, or transfer...", fontSize = 12.sp, color = xc.textSecondary) },
-                singleLine = true,
+                placeholder = { Text("Describe expense, income, or transfer...", fontSize = 12.sp, color = xc.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                maxLines = 3,
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = xc.inputBg,
@@ -300,6 +339,7 @@ fun AiChatScreen(
                 ),
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 52.dp)
                     .testTag("ai_chat_input")
             )
             Surface(
@@ -592,7 +632,10 @@ fun AiVoiceScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .imePadding()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {

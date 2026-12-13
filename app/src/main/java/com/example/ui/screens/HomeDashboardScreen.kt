@@ -125,12 +125,13 @@ fun HomeDashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
                         text = "Your Money 💰",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = xc.textPrimary
+                        color = xc.textPrimary,
+                        maxLines = 1
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -141,7 +142,8 @@ fun HomeDashboardScreen(
                             fontSize = 11.5.sp,
                             color = xc.textSecondary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
                         Surface(
                             shape = RoundedCornerShape(999.dp),
@@ -152,6 +154,8 @@ fun HomeDashboardScreen(
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = xc.mint,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                             )
                         }
@@ -186,7 +190,9 @@ fun HomeDashboardScreen(
                                 text = if (isGridView) strings.homeListView else strings.homeGridView,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = xc.textPrimary
+                                color = xc.textPrimary,
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
@@ -367,17 +373,21 @@ fun HomeDashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                         Text(
                             text = "${strings.monthlyExpensesTitle} • ${selectedMonth.shortLabel()}",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = xc.textPrimary
+                            color = xc.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Tap slice or row to isolate • Audit for ledger",
                             fontSize = 10.5.sp,
-                            color = xc.textSecondary
+                            color = xc.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Surface(
@@ -392,6 +402,8 @@ fun HomeDashboardScreen(
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = xc.purple,
+                            maxLines = 1,
+                            softWrap = false,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
                         )
                     }
@@ -502,13 +514,18 @@ fun HomeDashboardScreen(
                                     text = "Focused: ${isolatedSummary.category.name} (${AuditEngine.formatMoney(isolatedSummary.spent, currency)})",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = xc.textPrimary
+                                    color = xc.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 )
                                 Text(
                                     text = "Drill Audit →",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = xc.cyan,
+                                    maxLines = 1,
+                                    softWrap = false,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
                                         .clickable { onOpenCategoryAudit(isolatedSummary.category.name) }

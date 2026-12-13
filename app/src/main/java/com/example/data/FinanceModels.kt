@@ -161,11 +161,11 @@ data class FinanceTransaction(
     @DocumentId val id: String = "",
     val amount: Double = 0.0,
     val type: String = EntryType.EXPENSE.name,
-    val xpendType: String = XpendTxType.EXPENSE.name,
+    val xpendType: String = "",
     val status: String = TxStatus.COMPLETED.name,
     val categoryId: String = "",
     val categoryName: String = "",
-    val subcategory: String = "General",
+    val subcategory: String = "",
     val title: String = "",
     val dateMillis: Long = 0L,
     val timeLabel: String = "12:00",
@@ -184,11 +184,40 @@ data class FinanceTransaction(
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun entryType(): EntryType = EntryType.fromRaw(type)
-    fun resolvedXpendType(): XpendTxType = XpendTxType.fromRaw(xpendType.ifBlank { type })
+
+    fun resolvedXpendType(): XpendTxType = when {
+        xpendType.isNotBlank() && !(xpendType == XpendTxType.EXPENSE.name && type == EntryType.INCOME.name) ->
+            XpendTxType.fromRaw(xpendType)
+        type == EntryType.INCOME.name -> XpendTxType.INCOME
+        else -> XpendTxType.EXPENSE
+    }
+
     fun resolvedStatus(): TxStatus = TxStatus.fromRaw(status)
     fun method(): PaymentMethod = PaymentMethod.fromRaw(paymentMethod)
     fun displayTitle(fallbackCatName: String): String =
         title.ifBlank { note.ifBlank { fallbackCatName.ifBlank { categoryName } } }
+
+    fun resolvedCategoryName(categoriesById: Map<String, FinanceCategory>): String =
+        categoriesById[categoryId]?.name ?: categoryName.ifBlank {
+            when (categoryId) {
+                "cat_loan" -> "Personal Loan"
+                "cat_transfer" -> "Own Transfer"
+                "cat_savings" -> "Emergency Fund"
+                "cat_invest" -> "Gold & Funds"
+                "cat_salary" -> "Salary"
+                "cat_freelance" -> "Freelancing"
+                "cat_business" -> "Business Draw"
+                "cat_other_income" -> "Rental & Dividends"
+                "cat_housing" -> "Housing"
+                "cat_food" -> "Food & Dining"
+                "cat_transport" -> "Transport"
+                "cat_travel" -> "Travel"
+                "cat_shopping" -> "Shopping"
+                "cat_utilities" -> "Bills & Utilities"
+                "cat_health" -> "Health"
+                else -> "General"
+            }
+        }
 }
 
 data class FinancialAccount(

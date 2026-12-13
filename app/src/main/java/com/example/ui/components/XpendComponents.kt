@@ -594,11 +594,10 @@ fun XpendTransactionRow(
         isNeutral -> "⇄ "
         else -> "-"
     }
-    val catName = categoriesById[tx.categoryId]?.name ?: tx.categoryName.ifBlank { "General" }
+    val catName = tx.resolvedCategoryName(categoriesById)
+    val subLabel = tx.subcategory.takeIf { it.isNotBlank() && !it.equals("General", ignoreCase = true) } ?: catName
     val accShort = (accountsById[tx.accountId]?.name ?: "Primary").split(" ").firstOrNull() ?: "Primary"
-    val dateLabel = AuditEngine.run {
-        com.example.data.DateUtils.formatFullDate(tx.dateMillis)
-    }
+    val dateLabel = com.example.data.DateUtils.formatFullDate(tx.dateMillis)
 
     Row(
         modifier = modifier
@@ -618,7 +617,8 @@ fun XpendTransactionRow(
                     fontWeight = FontWeight.ExtraBold,
                     color = if (isCancelled) xc.textMuted else xc.textPrimary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (isCancelled) {
                     Surface(
@@ -630,7 +630,9 @@ fun XpendTransactionRow(
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = xc.rose,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 } else if (tx.recurring || tx.loan) {
@@ -643,14 +645,16 @@ fun XpendTransactionRow(
                             fontSize = 8.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = xc.purple,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "$dateLabel • ${tx.subcategory.ifBlank { catName }} • ${tx.paymentMethodLabel.ifBlank { tx.method().label }}",
+                text = "$dateLabel • $subLabel • ${tx.paymentMethodLabel.ifBlank { tx.method().label }}",
                 fontSize = 10.sp,
                 color = xc.textSecondary,
                 maxLines = 1,

@@ -147,4 +147,18 @@ class XpendEngineUnitTest {
         assertEquals(YearMonthKey(2027, 1), janNext)
         assertEquals(dec, janNext.previousMonth())
     }
+
+    @Test
+    fun `firestore transaction without xpendType resolves INCOME and known category names`() {
+        val firestoreIncome = FinanceTransaction(
+            id = "tx_income_1",
+            amount = 185000.0,
+            type = EntryType.INCOME.name,
+            categoryId = "cat_salary",
+            note = "Systems Ltd Salary"
+        )
+        assertEquals(XpendTxType.INCOME, firestoreIncome.resolvedXpendType())
+        assertEquals("Salary", firestoreIncome.resolvedCategoryName(emptyMap()))
+        assertEquals(185000.0, AuditEngine.summarizeTransactions(listOf(firestoreIncome)).income, 0.01)
+    }
 }
