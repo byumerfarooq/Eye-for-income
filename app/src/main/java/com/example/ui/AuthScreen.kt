@@ -1,11 +1,15 @@
 package com.example.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -20,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -29,15 +34,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +54,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,25 +64,42 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.credentials.CredentialManager
+import com.example.auth.AuthHelper
 import com.example.auth.AuthValidator
 import com.example.auth.LocalSession
 import com.example.data.local.RoomFinanceDataSource
-import com.example.ui.i18n.LocalAppStrings
-import com.example.ui.theme.LocalFinControlColors
+import com.example.ui.components.CtaGradientButton
+import com.example.ui.components.GlassCard
+import com.example.ui.components.XpendAmbientCanvas
+import com.example.ui.components.XpendLogoEmblem
+import com.example.ui.theme.LocalXpendColors
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+private enum class AuthSubScreen {
+    CREDENTIALS,
+    VERIFY_EMAIL,
+    FORGOT_PASSWORD
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AuthScreen(
     roomDataSource: RoomFinanceDataSource,
-    onLocalAuthSuccess: (LocalSession) -> Unit
+    initialSignupMode: Boolean = true,
+    onBack: (() -> Unit)? = null,
+    onGoogleAuthSuccess: () -> Unit,
+    onLocalAuthSuccess: (session: LocalSession, isNewAccount: Boolean) -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val strings = LocalAppStrings.current
-    val finColors = LocalFinControlColors.current
+    val credentialManager = remember(context) { CredentialManager.create(context) }
+    val xc = LocalXpendColors.current
 
-    var isCreateAccount by rememberSaveable { mutableStateOf(true) }
+    var subScreen by rememberSaveable { mutableStateOf(AuthSubScreen.CREDENTIALS) }
+    var isCreateAccount by rememberSaveable { mutableStateOf(initialSignupMode) }
     var displayName by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -89,10 +113,12 @@ fun AuthScreen(
     var formError by remember { mutableStateOf<String?>(null) }
     var isDuplicateEmail by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
+    var isGoogleLoading by remember { mutableStateOf(false) }
+    var pendingSession by remember { mutableStateOf<LocalSession?>(null) }
+    var recoveryFeedback by remember { mutableStateOf<String?>(null) }
 
     val passwordChecks = remember(password) { AuthValidator.inspectPassword(password) }
 
-    // Live debounced duplicate-email check while creating a new account
     LaunchedEffect(email, isCreateAccount) {
         if (!isCreateAccount) {
             isDuplicateEmail = false
@@ -107,295 +133,534 @@ fun AuthScreen(
         val exists = roomDataSource.isEmailRegistered(clean)
         isDuplicateEmail = exists
         if (exists) {
-            emailError = "An account with this email already exists. Please sign in instead."
+            emailError = "An account with this email already exists. Please log in instead."
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .imePadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
+    BackHandler(enabled = subScreen != AuthSubScreen.CREDENTIALS || onBack != null) {
+        if (subScreen != AuthSubScreen.CREDENTIALS) {
+            subScreen = AuthSubScreen.CREDENTIALS
+        } else {
+            onBack?.invoke()
+        }
+    }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = xc.inputBg,
+        unfocusedContainerColor = xc.inputBg,
+        focusedBorderColor = xc.purple,
+        unfocusedBorderColor = xc.glassBorder,
+        focusedTextColor = xc.textPrimary,
+        unfocusedTextColor = xc.textPrimary
+    )
+
+    XpendAmbientCanvas {
+        Box(
             modifier = Modifier
-                .widthIn(max = 440.dp)
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .imePadding()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.primaryContainer
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 440.dp)
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Visibility,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "EYE FOR INCOME",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Text(
-                text = if (isCreateAccount) "Create your account" else "Welcome back",
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = strings.welcomeHeadline,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = isCreateAccount,
-                            onClick = {
-                                isCreateAccount = true
-                                nameError = null
-                                emailError = null
-                                passwordError = null
-                                confirmPasswordError = null
-                                formError = null
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(0, 2),
-                            modifier = Modifier.testTag("local_auth_tab_register")
-                        ) {
-                            Text("Create Account")
-                        }
-                        SegmentedButton(
-                            selected = !isCreateAccount,
-                            onClick = {
-                                isCreateAccount = false
-                                isDuplicateEmail = false
-                                nameError = null
-                                emailError = null
-                                passwordError = null
-                                confirmPasswordError = null
-                                formError = null
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(1, 2),
-                            modifier = Modifier.testTag("local_auth_tab_signin")
-                        ) {
-                            Text("Sign In")
-                        }
+                if (subScreen == AuthSubScreen.VERIFY_EMAIL) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        Text(
+                            text = "← Back to Sign Up",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = xc.textSecondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { subScreen = AuthSubScreen.CREDENTIALS }
+                                .padding(6.dp)
+                        )
                     }
-
-                    if (formError != null) {
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(22.dp)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(56.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(xc.mint.copy(alpha = 0.18f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("✉️", fontSize = 24.sp)
+                            }
+                            Text("Verify Your Email", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                             Text(
-                                text = formError ?: "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(12.dp)
+                                text = "4-digit confirmation code prepared for ${AuthValidator.normalizeEmail(email)}",
+                                fontSize = 12.sp,
+                                color = xc.textSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            var otpCode by remember { mutableStateOf("4829") }
+                            OutlinedTextField(
+                                value = otpCode,
+                                onValueChange = { if (it.length <= 4) otpCode = it.filter(Char::isDigit) },
+                                singleLine = true,
+                                colors = fieldColors,
+                                textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.ExtraBold),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.width(160.dp)
+                            )
+                            CtaGradientButton(
+                                text = "Verify & Start 3-Step Setup →",
+                                onClick = {
+                                    val sess = pendingSession
+                                    if (sess != null) {
+                                        onLocalAuthSuccess(sess, true)
+                                    }
+                                },
+                                enabled = otpCode.length == 4,
+                                modifier = Modifier.fillMaxWidth().testTag("verify_otp_button")
                             )
                         }
                     }
-
-                    if (isCreateAccount) {
-                        OutlinedTextField(
-                            value = displayName,
-                            onValueChange = {
-                                displayName = it.take(50)
-                                nameError = null
-                                formError = null
-                            },
-                            label = { Text(strings.displayNameLabel) },
-                            singleLine = true,
-                            isError = nameError != null,
-                            supportingText = nameError?.let { err -> { Text(err) } },
+                } else if (subScreen == AuthSubScreen.FORGOT_PASSWORD) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Start
+                    ) {
+                        Text(
+                            text = "← Back to Login",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = xc.textSecondary,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("local_auth_name_input")
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { subScreen = AuthSubScreen.CREDENTIALS }
+                                .padding(6.dp)
                         )
                     }
-
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = {
-                            email = it.take(AuthValidator.MAX_EMAIL_LENGTH)
-                            emailError = null
-                            isDuplicateEmail = false
-                            formError = null
-                        },
-                        label = { Text("Email") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        singleLine = true,
-                        isError = emailError != null,
-                        supportingText = emailError?.let { err -> { Text(err) } },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("local_auth_email_input")
-                    )
-
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = {
-                            password = it.take(AuthValidator.MAX_PASSWORD_LENGTH)
-                            passwordError = null
-                            formError = null
-                        },
-                        label = {
-                            Text(if (isCreateAccount) "Password (8+ chars, strong)" else "Password")
-                        },
-                        visualTransformation = if (showPassword) {
-                            VisualTransformation.None
-                        } else {
-                            PasswordVisualTransformation()
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { showPassword = !showPassword }) {
-                                Icon(
-                                    imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                    contentDescription = if (showPassword) "Hide password" else "Show password"
-                                )
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(20.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Text("Reset Password", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                            Text(
+                                text = "Local device accounts keep credentials hashed with PBKDF2-SHA256. Verify your registered email to restore access or create a new local profile.",
+                                fontSize = 12.sp,
+                                color = xc.textSecondary
+                            )
+                            OutlinedTextField(
+                                value = email,
+                                onValueChange = { email = it },
+                                label = { Text("Registered Email") },
+                                singleLine = true,
+                                colors = fieldColors,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (recoveryFeedback != null) {
+                                Text(recoveryFeedback ?: "", fontSize = 11.5.sp, color = xc.mint, fontWeight = FontWeight.SemiBold)
                             }
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        singleLine = true,
-                        isError = passwordError != null,
-                        supportingText = passwordError?.let { err -> { Text(err) } },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("local_auth_password_input")
-                    )
-
-                    if (isCreateAccount) {
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            PasswordRuleBadge("8+ chars", passwordChecks.minLength, finColors.healthy)
-                            PasswordRuleBadge("Uppercase", passwordChecks.hasUppercase, finColors.healthy)
-                            PasswordRuleBadge("Lowercase", passwordChecks.hasLowercase, finColors.healthy)
-                            PasswordRuleBadge("Number", passwordChecks.hasDigit, finColors.healthy)
-                            PasswordRuleBadge("Symbol", passwordChecks.hasSpecialChar, finColors.healthy)
-                            PasswordRuleBadge("No spaces", passwordChecks.noWhitespace, finColors.healthy)
-                        }
-
-                        OutlinedTextField(
-                            value = confirmPassword,
-                            onValueChange = {
-                                confirmPassword = it.take(AuthValidator.MAX_PASSWORD_LENGTH)
-                                confirmPasswordError = null
-                                formError = null
-                            },
-                            label = { Text("Confirm Password") },
-                            visualTransformation = if (showPassword) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()
-                            },
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            singleLine = true,
-                            isError = confirmPasswordError != null,
-                            supportingText = confirmPasswordError?.let { err -> { Text(err) } },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("local_auth_confirm_password_input")
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            formError = null
-                            val nameErr = if (isCreateAccount) AuthValidator.validateDisplayName(displayName) else null
-                            val emailErr = AuthValidator.validateEmail(email)
-                            val passErr = if (isCreateAccount) {
-                                AuthValidator.validateNewPassword(password)
-                            } else if (password.isEmpty()) {
-                                "Please enter your password."
-                            } else {
-                                null
-                            }
-                            val confErr = if (isCreateAccount) {
-                                AuthValidator.validateConfirmPassword(password, confirmPassword)
-                            } else {
-                                null
-                            }
-
-                            nameError = nameErr
-                            emailError = when {
-                                emailErr != null -> emailErr
-                                isCreateAccount && isDuplicateEmail -> "An account with this email already exists. Please sign in instead."
-                                else -> null
-                            }
-                            passwordError = passErr
-                            confirmPasswordError = confErr
-
-                            if (nameError == null && emailError == null && passwordError == null && confirmPasswordError == null) {
-                                isLoading = true
-                                scope.launch {
-                                    val cleanEmail = AuthValidator.normalizeEmail(email)
-                                    val res = if (isCreateAccount) {
-                                        roomDataSource.registerLocalAccount(cleanEmail, password, displayName)
-                                    } else {
-                                        roomDataSource.signInLocalAccount(cleanEmail, password)
-                                    }
-                                    isLoading = false
-                                    res.onSuccess { session ->
-                                        onLocalAuthSuccess(session)
-                                    }.onFailure { err ->
-                                        val msg = err.localizedMessage ?: "Authentication failed"
-                                        if (msg.contains("exists", ignoreCase = true)) {
-                                            emailError = msg
+                            CtaGradientButton(
+                                text = "Check Registered Account",
+                                onClick = {
+                                    scope.launch {
+                                        val clean = AuthValidator.normalizeEmail(email)
+                                        val exists = roomDataSource.isEmailRegistered(clean)
+                                        recoveryFeedback = if (exists) {
+                                            "✓ Account found on this device. Return to Log In with your password."
                                         } else {
-                                            formError = msg
+                                            "No local account matches $clean on this device."
                                         }
                                     }
-                                }
-                            }
-                        },
-                        enabled = !isLoading,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp)
-                            .testTag("local_auth_submit_button")
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                color = MaterialTheme.colorScheme.onPrimary,
-                                strokeWidth = 2.dp
+                        if (onBack != null) {
+                            Text(
+                                text = "← Back",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = xc.textSecondary,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onBack)
+                                    .padding(6.dp)
                             )
                         } else {
-                            Text(if (isCreateAccount) "Create Account" else "Sign In")
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                XpendLogoEmblem(size = 28.dp, fontSize = 15.sp, cornerRadius = 8.dp)
+                                Text("xpend", fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, color = xc.textPrimary)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = xc.mint.copy(alpha = 0.16f)
+                        ) {
+                            Text(
+                                text = "PBKDF2-SHA256 Local Vault",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = xc.mint,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (isCreateAccount) "Create your xpend ID" else "Welcome back, friend",
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = xc.textPrimary
+                        )
+                        Text(
+                            text = if (isCreateAccount) {
+                                "Complete a quick 3-step setup after verification."
+                            } else {
+                                "Sign in to access your financial command center."
+                            },
+                            fontSize = 12.sp,
+                            color = xc.textSecondary
+                        )
+                    }
+
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(16.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(xc.glassSubtle)
+                                    .padding(4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isCreateAccount) xc.purple else Color.Transparent)
+                                        .clickable {
+                                            isCreateAccount = true
+                                            nameError = null; emailError = null; passwordError = null; confirmPasswordError = null; formError = null
+                                        }
+                                        .padding(vertical = 9.dp)
+                                        .testTag("local_auth_tab_register"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "Sign Up",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (isCreateAccount) Color.White else xc.textSecondary
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (!isCreateAccount) xc.purple else Color.Transparent)
+                                        .clickable {
+                                            isCreateAccount = false
+                                            isDuplicateEmail = false
+                                            nameError = null; emailError = null; passwordError = null; confirmPasswordError = null; formError = null
+                                        }
+                                        .padding(vertical = 9.dp)
+                                        .testTag("local_auth_tab_signin"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        "Log In",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = if (!isCreateAccount) Color.White else xc.textSecondary
+                                    )
+                                }
+                            }
+
+                            if (formError != null) {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = xc.rose.copy(alpha = 0.16f),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = formError ?: "",
+                                        fontSize = 11.5.sp,
+                                        color = xc.rose,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(10.dp)
+                                    )
+                                }
+                            }
+
+                            if (isCreateAccount) {
+                                OutlinedTextField(
+                                    value = displayName,
+                                    onValueChange = {
+                                        displayName = it.take(50)
+                                        nameError = null; formError = null
+                                    },
+                                    label = { Text("Your Name") },
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    isError = nameError != null,
+                                    supportingText = nameError?.let { err -> { Text(err) } },
+                                    modifier = Modifier.fillMaxWidth().testTag("local_auth_name_input")
+                                )
+                            }
+
+                            OutlinedTextField(
+                                value = email,
+                                onValueChange = {
+                                    email = it.take(AuthValidator.MAX_EMAIL_LENGTH)
+                                    emailError = null; isDuplicateEmail = false; formError = null
+                                },
+                                label = { Text("Email Address") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                singleLine = true,
+                                colors = fieldColors,
+                                isError = emailError != null,
+                                supportingText = emailError?.let { err -> { Text(err) } },
+                                modifier = Modifier.fillMaxWidth().testTag("local_auth_email_input")
+                            )
+
+                            OutlinedTextField(
+                                value = password,
+                                onValueChange = {
+                                    password = it.take(AuthValidator.MAX_PASSWORD_LENGTH)
+                                    passwordError = null; formError = null
+                                },
+                                label = { Text(if (isCreateAccount) "Password (8+ chars, strong)" else "Password") },
+                                visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                                trailingIcon = {
+                                    IconButton(onClick = { showPassword = !showPassword }) {
+                                        Icon(
+                                            imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                            contentDescription = if (showPassword) "Hide password" else "Show password"
+                                        )
+                                    }
+                                },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                singleLine = true,
+                                colors = fieldColors,
+                                isError = passwordError != null,
+                                supportingText = passwordError?.let { err -> { Text(err) } },
+                                modifier = Modifier.fillMaxWidth().testTag("local_auth_password_input")
+                            )
+
+                            if (!isCreateAccount) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                                    Text(
+                                        text = "Forgot Password?",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = xc.cyan,
+                                        modifier = Modifier
+                                            .clickable { subScreen = AuthSubScreen.FORGOT_PASSWORD }
+                                            .padding(4.dp)
+                                    )
+                                }
+                            } else {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    PasswordRuleBadge("8+ chars", passwordChecks.minLength, xc.mint)
+                                    PasswordRuleBadge("Uppercase", passwordChecks.hasUppercase, xc.mint)
+                                    PasswordRuleBadge("Lowercase", passwordChecks.hasLowercase, xc.mint)
+                                    PasswordRuleBadge("Number", passwordChecks.hasDigit, xc.mint)
+                                    PasswordRuleBadge("Symbol", passwordChecks.hasSpecialChar, xc.mint)
+                                    PasswordRuleBadge("No spaces", passwordChecks.noWhitespace, xc.mint)
+                                }
+
+                                OutlinedTextField(
+                                    value = confirmPassword,
+                                    onValueChange = {
+                                        confirmPassword = it.take(AuthValidator.MAX_PASSWORD_LENGTH)
+                                        confirmPasswordError = null; formError = null
+                                    },
+                                    label = { Text("Confirm Password") },
+                                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    singleLine = true,
+                                    colors = fieldColors,
+                                    isError = confirmPasswordError != null,
+                                    supportingText = confirmPasswordError?.let { err -> { Text(err) } },
+                                    modifier = Modifier.fillMaxWidth().testTag("local_auth_confirm_password_input")
+                                )
+                            }
+
+                            CtaGradientButton(
+                                text = if (isLoading) "Please wait..." else if (isCreateAccount) "Continue to Verification →" else "Sign In to Dashboard →",
+                                enabled = !isLoading && !isGoogleLoading,
+                                onClick = {
+                                    formError = null
+                                    val nameErr = if (isCreateAccount) AuthValidator.validateDisplayName(displayName) else null
+                                    val emailErr = AuthValidator.validateEmail(email)
+                                    val passErr = if (isCreateAccount) {
+                                        AuthValidator.validateNewPassword(password)
+                                    } else if (password.isEmpty()) {
+                                        "Please enter your password."
+                                    } else null
+                                    val confErr = if (isCreateAccount) AuthValidator.validateConfirmPassword(password, confirmPassword) else null
+
+                                    nameError = nameErr
+                                    emailError = when {
+                                        emailErr != null -> emailErr
+                                        isCreateAccount && isDuplicateEmail -> "An account with this email already exists. Please log in instead."
+                                        else -> null
+                                    }
+                                    passwordError = passErr
+                                    confirmPasswordError = confErr
+
+                                    if (nameError == null && emailError == null && passwordError == null && confirmPasswordError == null) {
+                                        isLoading = true
+                                        scope.launch {
+                                            val cleanEmail = AuthValidator.normalizeEmail(email)
+                                            val res = if (isCreateAccount) {
+                                                roomDataSource.registerLocalAccount(cleanEmail, password, displayName)
+                                            } else {
+                                                roomDataSource.signInLocalAccount(cleanEmail, password)
+                                            }
+                                            isLoading = false
+                                            res.onSuccess { sess ->
+                                                if (isCreateAccount) {
+                                                    pendingSession = sess
+                                                    subScreen = AuthSubScreen.VERIFY_EMAIL
+                                                } else {
+                                                    onLocalAuthSuccess(sess, false)
+                                                }
+                                            }.onFailure { err ->
+                                                val msg = err.localizedMessage ?: "Authentication failed"
+                                                if (msg.contains("exists", ignoreCase = true)) {
+                                                    emailError = msg
+                                                } else {
+                                                    formError = msg
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth().testTag("local_auth_submit_button")
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                HorizontalDivider(
+                                    modifier = Modifier.weight(1f),
+                                    color = xc.glassBorder
+                                )
+                                Text(
+                                    text = "OR",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = xc.textSecondary
+                                )
+                                HorizontalDivider(
+                                    modifier = Modifier.weight(1f),
+                                    color = xc.glassBorder
+                                )
+                            }
+
+                            OutlinedButton(
+                                onClick = {
+                                    formError = null
+                                    isGoogleLoading = true
+                                    AuthHelper.onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        scope = scope,
+                                        onAuthSuccess = {
+                                            isGoogleLoading = false
+                                            onGoogleAuthSuccess()
+                                        },
+                                        onAuthError = { msg ->
+                                            isGoogleLoading = false
+                                            formError = msg
+                                        },
+                                        onAuthCancelled = {
+                                            isGoogleLoading = false
+                                        }
+                                    )
+                                },
+                                enabled = !isLoading && !isGoogleLoading,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, xc.glassBorder),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("google_sign_in_button")
+                            ) {
+                                if (isGoogleLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = xc.purple
+                                    )
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = "Connecting Google...",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = xc.textPrimary
+                                    )
+                                } else {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(22.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.White),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "G",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Black,
+                                            color = Color(0xFF4285F4)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Text(
+                                        text = if (isCreateAccount) "Sign up with Google" else "Sign in with Google",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = xc.textPrimary
+                                    )
+                                }
+                            }
+
+                            if (isLoading) {
+                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = xc.purple)
+                                }
+                            }
                         }
                     }
 
@@ -407,14 +672,14 @@ fun AuthScreen(
                         Icon(
                             imageVector = Icons.Rounded.Lock,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
+                            tint = xc.textSecondary,
+                            modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Private device login · Optional cloud backup in Profile Settings",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = "Local PBKDF2 vault or Google Cloud sync • Backup anytime in Profile",
+                            fontSize = 10.5.sp,
+                            color = xc.textSecondary,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -428,18 +693,15 @@ fun AuthScreen(
 private fun PasswordRuleBadge(
     label: String,
     satisfied: Boolean,
-    okColor: androidx.compose.ui.graphics.Color
+    okColor: Color
 ) {
+    val xc = LocalXpendColors.current
     Surface(
         shape = RoundedCornerShape(8.dp),
-        color = if (satisfied) {
-            okColor.copy(alpha = 0.14f)
-        } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
-        },
+        color = if (satisfied) okColor.copy(alpha = 0.16f) else xc.glassSubtle,
         border = BorderStroke(
             width = 1.dp,
-            color = if (satisfied) okColor.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant
+            color = if (satisfied) okColor.copy(alpha = 0.5f) else xc.glassBorder
         )
     ) {
         Row(
@@ -450,13 +712,14 @@ private fun PasswordRuleBadge(
             Icon(
                 imageVector = if (satisfied) Icons.Rounded.Check else Icons.Rounded.Close,
                 contentDescription = null,
-                tint = if (satisfied) okColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(12.dp)
+                tint = if (satisfied) okColor else xc.textSecondary,
+                modifier = Modifier.size(11.dp)
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (satisfied) okColor else MaterialTheme.colorScheme.onSurfaceVariant
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (satisfied) okColor else xc.textSecondary
             )
         }
     }

@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/app_icon_fincontrol_1796475346186"
+        android:drawable="@drawable/ic_xpend_foreground_1797148546461"
         android:gravity="center" />
 </layer-list>

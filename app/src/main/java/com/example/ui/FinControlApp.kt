@@ -1,11 +1,8 @@
 package com.example.ui
 
-import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -24,34 +21,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.ReceiptLong
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.ReceiptLong
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -59,8 +54,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -75,7 +68,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -99,50 +95,86 @@ import com.example.auth.AppThemeMode
 import com.example.auth.AuthHelper
 import com.example.auth.LocalSessionStore
 import com.example.auth.StorageMode
-import com.example.data.EntryType
+import com.example.data.AuditExportContext
+import com.example.data.DateUtils
 import com.example.data.FinanceDataSource
 import com.example.data.FinanceRepository
 import com.example.data.FinanceTransaction
-import com.example.data.UiState
+import com.example.data.XpendTxType
 import com.example.data.local.LocalFinanceDatabase
 import com.example.data.local.RoomFinanceDataSource
-import com.example.ui.components.MainDashboard
-import com.example.ui.components.buildMonthlyExportText
+import com.example.ui.components.XpendAmbientCanvas
+import com.example.ui.components.XpendLogoEmblem
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.AppStrings
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.i18n.stringsForLanguage
+import com.example.ui.screens.ActivityLedgerScreen
+import com.example.ui.screens.AiChatScreen
+import com.example.ui.screens.AiVoiceScreen
+import com.example.ui.screens.CategoryAuditScreen
+import com.example.ui.screens.ExportAuditDialog
+import com.example.ui.screens.HomeDashboardScreen
+import com.example.ui.screens.MonthlyAuditScreen
+import com.example.ui.screens.OnboardingWizardScreen
+import com.example.ui.screens.PlanningKamaitiScreen
+import com.example.ui.screens.ProfileWealthScreen
+import com.example.ui.screens.XpendIntroSlidesScreen
+import com.example.ui.screens.XpendSplashScreen
+import com.example.ui.screens.XpendWelcomeScreen
+import com.example.ui.screens.YearlyAuditScreen
+import com.example.ui.sheets.AddFinancialEventSheet
+import com.example.ui.sheets.AlertsNotificationModal
 import com.example.ui.sheets.CategoryManagerSheet
-import com.example.ui.sheets.EntryEditorSheet
+import com.example.ui.sheets.ClearAllHistoryConfirmDialog
+import com.example.ui.sheets.ManualTxEditorModal
 import com.example.ui.sheets.ResetMonthConfirmDialog
-import com.example.ui.sheets.SettingsSheet
-import com.example.ui.tabs.AnnualTab
-import com.example.ui.tabs.BudgetsTab
-import com.example.ui.tabs.LedgerTab
-import com.example.ui.tabs.MonthlyTab
+import com.example.ui.sheets.TxDoubleEntryAuditModal
+import com.example.ui.theme.LocalXpendColors
+import com.example.ui.theme.XpendCtaBlue
+import com.example.ui.theme.XpendCtaIndigo
+import com.example.ui.theme.XpendCtaViolet
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
-enum class FinControlTab(
+private enum class PreAuthStage {
+    SPLASH,
+    WELCOME,
+    INTRO_SLIDES,
+    AUTH
+}
+
+enum class XpendRoute {
+    HOME,
+    ACTIVITY,
+    AUDIT_MONTHLY,
+    AUDIT_YEARLY,
+    AUDIT_CATEGORY,
+    PLANNING,
+    AI_CHAT,
+    AI_VOICE,
+    PROFILE
+}
+
+private enum class BottomNavTab(
+    val route: XpendRoute,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val tag: String
 ) {
-    DASHBOARD(Icons.Rounded.Home, Icons.Outlined.Home, "tab_dashboard"),
-    LEDGER(Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong, "tab_ledger"),
-    MONTHLY(Icons.Rounded.PieChart, Icons.Outlined.PieChart, "tab_monthly"),
-    ANNUAL(Icons.Rounded.BarChart, Icons.Outlined.BarChart, "tab_annual"),
-    BUDGETS(Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "tab_budgets");
+    HOME(XpendRoute.HOME, Icons.Rounded.Home, Icons.Outlined.Home, "tab_home"),
+    ACTIVITY(XpendRoute.ACTIVITY, Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong, "tab_activity"),
+    AUDIT(XpendRoute.AUDIT_MONTHLY, Icons.Rounded.PieChart, Icons.Outlined.PieChart, "tab_audit"),
+    PROFILE(XpendRoute.PROFILE, Icons.Rounded.Person, Icons.Outlined.Person, "tab_profile");
 
     fun label(strings: AppStrings): String = when (this) {
-        DASHBOARD -> strings.tabHome
-        LEDGER -> strings.tabLedger
-        MONTHLY -> strings.tabMonthly
-        ANNUAL -> strings.tabAnnual
-        BUDGETS -> strings.tabBudgets
+        HOME -> strings.tabHome
+        ACTIVITY -> strings.tabLedger
+        AUDIT -> strings.tabMonthly
+        PROFILE -> strings.tabProfile
     }
 }
 
@@ -171,6 +203,24 @@ fun AppContent() {
 
     val activeLocalSession = localSession
     val activeGoogleUser = currentGoogleUser
+    val isSignedIn = (storageMode == StorageMode.GOOGLE_CLOUD && activeGoogleUser != null) || activeLocalSession != null
+
+    var preAuthStage by rememberSaveable { mutableStateOf(PreAuthStage.SPLASH) }
+    var splashCompleted by rememberSaveable { mutableStateOf(false) }
+    var initialSignupMode by rememberSaveable { mutableStateOf(true) }
+
+    if (!splashCompleted) {
+        XpendSplashScreen(
+            isReturningSession = isSignedIn,
+            onSplashFinished = {
+                splashCompleted = true
+                if (!isSignedIn) {
+                    preAuthStage = if (sessionStore.hasSeenIntro()) PreAuthStage.AUTH else PreAuthStage.WELCOME
+                }
+            }
+        )
+        return
+    }
 
     when {
         storageMode == StorageMode.GOOGLE_CLOUD && activeGoogleUser != null -> {
@@ -180,16 +230,19 @@ fun AppContent() {
                 val cloudRepo = remember(databaseId) {
                     FinanceRepository(FirebaseFirestore.getInstance(databaseId))
                 }
-                FinControlShell(
+                XpendAuthenticatedRoot(
                     currentUserId = uid,
                     userEmail = activeGoogleUser.email,
+                    initialAccountName = activeGoogleUser.displayName ?: "xpend User",
                     storageMode = StorageMode.GOOGLE_CLOUD,
                     themeMode = themeMode,
                     onChangeThemeMode = { sessionStore.setThemeMode(it) },
                     dataSource = cloudRepo,
                     onSignOut = {
-                        sessionStore.setStorageMode(StorageMode.LOCAL_DEVICE)
+                        sessionStore.signOutLocal()
+                        sessionStore.setStorageMode(StorageMode.UNDECIDED)
                         AuthHelper.signOut(credentialManager, scope)
+                        preAuthStage = PreAuthStage.AUTH
                     },
                     onBackupLocalToGoogleCloud = {},
                     onRestoreFromGoogleCloud = {},
@@ -208,14 +261,18 @@ fun AppContent() {
                 val cloudRepo = remember(databaseId) {
                     FinanceRepository(FirebaseFirestore.getInstance(databaseId))
                 }
-                FinControlShell(
+                XpendAuthenticatedRoot(
                     currentUserId = uid,
                     userEmail = activeLocalSession.email,
+                    initialAccountName = activeLocalSession.displayName,
                     storageMode = StorageMode.LOCAL_DEVICE,
                     themeMode = themeMode,
                     onChangeThemeMode = { sessionStore.setThemeMode(it) },
                     dataSource = roomDataSource,
-                    onSignOut = { sessionStore.signOutLocal() },
+                    onSignOut = {
+                        sessionStore.signOutLocal()
+                        preAuthStage = PreAuthStage.AUTH
+                    },
                     onBackupLocalToGoogleCloud = { showMessage ->
                         AuthHelper.onGoogleSignInClicked(
                             context = context,
@@ -226,12 +283,12 @@ fun AppContent() {
                                     val snapResult = roomDataSource.exportLocalSnapshot(uid)
                                     val snap = snapResult.getOrNull()
                                     if (snap == null) {
-                                        showMessage(snapResult.exceptionOrNull()?.localizedMessage ?: "Failed to read local data")
+                                        showMessage(snapResult.exceptionOrNull()?.localizedMessage ?: "Failed to read local vault")
                                         return@launch
                                     }
                                     cloudRepo.backupLocalSnapshot(snap)
                                         .onSuccess { count ->
-                                            showMessage("Backed up $count items to Google Cloud")
+                                            showMessage("Backed up $count records to Google Cloud")
                                         }
                                         .onFailure { err ->
                                             showMessage(err.localizedMessage ?: "Cloud backup failed")
@@ -294,21 +351,61 @@ fun AppContent() {
         }
 
         else -> {
-            AuthScreen(
-                roomDataSource = roomDataSource,
-                onLocalAuthSuccess = { session ->
-                    sessionStore.setLocalSession(session)
+            when (preAuthStage) {
+                PreAuthStage.SPLASH,
+                PreAuthStage.WELCOME -> {
+                    XpendWelcomeScreen(
+                        onGetStarted = {
+                            initialSignupMode = true
+                            preAuthStage = PreAuthStage.INTRO_SLIDES
+                        },
+                        onExistingSignIn = {
+                            sessionStore.markIntroSeen()
+                            initialSignupMode = false
+                            preAuthStage = PreAuthStage.AUTH
+                        }
+                    )
                 }
-            )
+
+                PreAuthStage.INTRO_SLIDES -> {
+                    XpendIntroSlidesScreen(
+                        onBackToWelcome = { preAuthStage = PreAuthStage.WELCOME },
+                        onContinueToAuth = {
+                            sessionStore.markIntroSeen()
+                            initialSignupMode = true
+                            preAuthStage = PreAuthStage.AUTH
+                        }
+                    )
+                }
+
+                PreAuthStage.AUTH -> {
+                    AuthScreen(
+                        roomDataSource = roomDataSource,
+                        initialSignupMode = initialSignupMode,
+                        onBack = { preAuthStage = PreAuthStage.WELCOME },
+                        onGoogleAuthSuccess = {
+                            sessionStore.markIntroSeen()
+                            currentGoogleUser = Firebase.auth.currentUser
+                            sessionStore.setStorageMode(StorageMode.GOOGLE_CLOUD)
+                        },
+                        onLocalAuthSuccess = { session, isNew ->
+                            if (!isNew) {
+                                sessionStore.markIntroSeen()
+                            }
+                            sessionStore.setLocalSession(session)
+                        }
+                    )
+                }
+            }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun FinControlShell(
+private fun XpendAuthenticatedRoot(
     currentUserId: String,
     userEmail: String?,
+    initialAccountName: String,
     storageMode: StorageMode,
     themeMode: AppThemeMode,
     onChangeThemeMode: (AppThemeMode) -> Unit,
@@ -319,12 +416,7 @@ fun FinControlShell(
     onSwitchToGoogleCloud: (showMessage: (String) -> Unit) -> Unit,
     onSwitchToLocal: () -> Unit
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val imeVisible = WindowInsets.isImeVisible
-
+    val xc = LocalXpendColors.current
     val viewModel: FinControlViewModel = viewModel(
         key = "${storageMode.name}_$currentUserId",
         factory = viewModelFactory {
@@ -337,28 +429,129 @@ fun FinControlShell(
         }
     )
 
-    var activeTab by rememberSaveable { mutableStateOf(FinControlTab.DASHBOARD) }
-    var showEntrySheet by remember { mutableStateOf(false) }
-    var initialEntryType by remember { mutableStateOf(EntryType.EXPENSE) }
-    var editingTransaction by remember { mutableStateOf<FinanceTransaction?>(null) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
-    var showCategoryManager by remember { mutableStateOf(false) }
-    var showQuickResetMonthDialog by remember { mutableStateOf(false) }
+    val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
+    var showOnboardingWizard by rememberSaveable { mutableStateOf(false) }
 
-    val noOverlayOpen = !showEntrySheet && !showSettingsSheet && !showCategoryManager && !showQuickResetMonthDialog
-    BackHandler(enabled = imeVisible && noOverlayOpen) {
+    LaunchedEffect(userProfile?.onboardingCompleted) {
+        val prof = userProfile
+        if (prof != null && !prof.onboardingCompleted) {
+            showOnboardingWizard = true
+        } else if (prof != null && prof.onboardingCompleted) {
+            showOnboardingWizard = false
+        }
+    }
+
+    if (userProfile == null) {
+        XpendAmbientCanvas {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = xc.mint)
+            }
+        }
+        return
+    }
+
+    if (showOnboardingWizard) {
+        OnboardingWizardScreen(
+            initialName = userProfile?.displayName?.ifBlank { initialAccountName } ?: initialAccountName,
+            onCompleteOnboarding = { fullName, country, currencyCode, timezone, occupation, entryModes, aiConsent,
+                                     selectedIncomes, salaryEmployer, salaryAmount, freelancePlatform, freelanceAmount,
+                                     accounts, primaryGoal, includeKamaiti, goldValue, loanRemaining, loadSampleTransactions ->
+                viewModel.completeOnboarding(
+                    fullName = fullName,
+                    country = country,
+                    currencyCode = currencyCode,
+                    timezone = timezone,
+                    occupation = occupation,
+                    entryModes = entryModes,
+                    aiConsent = aiConsent,
+                    selectedIncomes = selectedIncomes,
+                    salaryEmployer = salaryEmployer,
+                    salaryAmount = salaryAmount,
+                    freelancePlatform = freelancePlatform,
+                    freelanceAmount = freelanceAmount,
+                    accounts = accounts,
+                    primaryGoal = primaryGoal,
+                    includeKamaiti = includeKamaiti,
+                    goldValue = goldValue,
+                    loanRemaining = loanRemaining,
+                    loadSampleTransactions = loadSampleTransactions
+                ) {
+                    showOnboardingWizard = false
+                }
+            }
+        )
+        return
+    }
+
+    XpendMainShell(
+        viewModel = viewModel,
+        userEmail = userEmail,
+        storageMode = storageMode,
+        themeMode = themeMode,
+        onChangeThemeMode = onChangeThemeMode,
+        onRestartOnboarding = { showOnboardingWizard = true },
+        onSignOut = onSignOut,
+        onBackupLocalToGoogleCloud = onBackupLocalToGoogleCloud,
+        onRestoreFromGoogleCloud = onRestoreFromGoogleCloud,
+        onSwitchToGoogleCloud = onSwitchToGoogleCloud,
+        onSwitchToLocal = onSwitchToLocal
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun XpendMainShell(
+    viewModel: FinControlViewModel,
+    userEmail: String?,
+    storageMode: StorageMode,
+    themeMode: AppThemeMode,
+    onChangeThemeMode: (AppThemeMode) -> Unit,
+    onRestartOnboarding: () -> Unit,
+    onSignOut: () -> Unit,
+    onBackupLocalToGoogleCloud: (showMessage: (String) -> Unit) -> Unit,
+    onRestoreFromGoogleCloud: (showMessage: (String) -> Unit) -> Unit,
+    onSwitchToGoogleCloud: (showMessage: (String) -> Unit) -> Unit,
+    onSwitchToLocal: () -> Unit
+) {
+    val xc = LocalXpendColors.current
+    val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
+
+    var activeRoute by rememberSaveable { mutableStateOf(XpendRoute.HOME) }
+    var showAddChooser by remember { mutableStateOf(false) }
+    var showManualEditor by remember { mutableStateOf(false) }
+    var manualInitialType by remember { mutableStateOf(XpendTxType.EXPENSE) }
+    var editingTx by remember { mutableStateOf<FinanceTransaction?>(null) }
+    var inspectingTx by remember { mutableStateOf<FinanceTransaction?>(null) }
+    var showAlertsModal by remember { mutableStateOf(false) }
+    var showCategoryManager by remember { mutableStateOf(false) }
+    var showResetMonthDialog by remember { mutableStateOf(false) }
+    var showClearAllDialog by remember { mutableStateOf(false) }
+    var exportContext by remember { mutableStateOf<AuditExportContext?>(null) }
+
+    val noOverlay = !showAddChooser && !showManualEditor && inspectingTx == null &&
+        !showAlertsModal && !showCategoryManager && !showResetMonthDialog && !showClearAllDialog && exportContext == null
+
+    BackHandler(enabled = imeVisible && noOverlay) {
         keyboardController?.hide()
         focusManager.clearFocus()
     }
-    BackHandler(enabled = !imeVisible && activeTab != FinControlTab.DASHBOARD && noOverlayOpen) {
-        activeTab = FinControlTab.DASHBOARD
+    BackHandler(
+        enabled = !imeVisible && noOverlay && activeRoute in setOf(
+            XpendRoute.ACTIVITY,
+            XpendRoute.AUDIT_MONTHLY,
+            XpendRoute.PLANNING,
+            XpendRoute.PROFILE
+        )
+    ) {
+        activeRoute = XpendRoute.HOME
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val showSnackbar: (String) -> Unit = remember(scope, snackbarHostState) {
-        { msg ->
-            scope.launch { snackbarHostState.showSnackbar(msg) }
-        }
+        { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
     }
 
     LaunchedEffect(viewModel) {
@@ -376,15 +569,38 @@ fun FinControlShell(
     val allCategories by viewModel.allCategories.collectAsStateWithLifecycle()
     val activeCategories by viewModel.activeCategories.collectAsStateWithLifecycle()
     val categoriesMap by viewModel.categoriesMap.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val categoryFilter by viewModel.selectedCategoryFilter.collectAsStateWithLifecycle()
-    val typeFilter by viewModel.entryTypeFilter.collectAsStateWithLifecycle()
-
-    val dailyGroupsState by viewModel.ledgerDailyGroups.collectAsStateWithLifecycle()
+    val accounts by viewModel.financialAccounts.collectAsStateWithLifecycle()
+    val accountsById by viewModel.accountsById.collectAsStateWithLifecycle()
+    val totalLiquidBalance by viewModel.totalLiquidBalance.collectAsStateWithLifecycle()
+    val totalSavingsBalance by viewModel.totalSavingsBalance.collectAsStateWithLifecycle()
+    val netWorth by viewModel.netWorth.collectAsStateWithLifecycle()
+    val savingsGoals by viewModel.savingsGoals.collectAsStateWithLifecycle()
+    val kamaitiGroup by viewModel.kamaitiGroup.collectAsStateWithLifecycle()
+    val recurringBills by viewModel.recurringBills.collectAsStateWithLifecycle()
+    val financialStage by viewModel.financialStage.collectAsStateWithLifecycle()
+    val auditSummary by viewModel.currentMonthAuditSummary.collectAsStateWithLifecycle()
+    val dailySeries by viewModel.currentMonthDailySeries.collectAsStateWithLifecycle()
     val monthlyOverviewState by viewModel.monthlyOverview.collectAsStateWithLifecycle()
     val monthTransactionsState by viewModel.currentMonthTransactions.collectAsStateWithLifecycle()
     val annualOverviewState by viewModel.annualOverview.collectAsStateWithLifecycle()
+    val yearlyMonthlySeries by viewModel.yearlyMonthlySeries.collectAsStateWithLifecycle()
+    val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
+    val dailyGroupsState by viewModel.ledgerDailyGroups.collectAsStateWithLifecycle()
     val budgetRowsState by viewModel.budgetAllocationRows.collectAsStateWithLifecycle()
+
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val xpendActivityFilter by viewModel.xpendActivityFilter.collectAsStateWithLifecycle()
+    val isGridView by viewModel.homeGridView.collectAsStateWithLifecycle()
+    val isolatedCategoryName by viewModel.isolatedCategoryName.collectAsStateWithLifecycle()
+
+    val auditCategoryName by viewModel.auditCategoryName.collectAsStateWithLifecycle()
+    val auditIsAnnualScope by viewModel.auditIsAnnualScope.collectAsStateWithLifecycle()
+    val auditReturnToYearly by viewModel.auditReturnToYearly.collectAsStateWithLifecycle()
+    val auditFilters by viewModel.auditFilters.collectAsStateWithLifecycle()
+
+    val aiMessages by viewModel.aiMessages.collectAsStateWithLifecycle()
+    val pendingAiDraft by viewModel.pendingAiDraft.collectAsStateWithLifecycle()
+    val isAiThinking by viewModel.isAiThinking.collectAsStateWithLifecycle()
 
     val appLanguage = remember(languageCode) { AppLanguage.fromCode(languageCode) }
     val strings = remember(languageCode) { stringsForLanguage(languageCode) }
@@ -399,268 +615,368 @@ fun FinControlShell(
         LocalAppStrings provides strings,
         LocalLayoutDirection provides layoutDirection
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val useNavigationRail = maxWidth >= 700.dp
+        XpendAmbientCanvas {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val useNavigationRail = maxWidth >= 700.dp
 
-            Scaffold(
-                modifier = Modifier.fillMaxSize(),
-                containerColor = MaterialTheme.colorScheme.background,
-                contentWindowInsets = WindowInsets.safeDrawing,
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                topBar = {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                        modifier = Modifier.size(30.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Visibility,
-                                                contentDescription = "Eye for Income",
-                                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                    }
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = Color.Transparent,
+                    contentWindowInsets = WindowInsets.safeDrawing,
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    topBar = {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                XpendLogoEmblem(size = 34.dp, fontSize = 18.sp, cornerRadius = 10.dp)
+                                Column {
                                     Text(
                                         text = strings.brandTitle,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = xc.textPrimary
+                                    )
+                                    Text(
+                                        text = "${currency.code} • ${strings.tagline}",
+                                        fontSize = 10.sp,
+                                        color = xc.textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Text(
-                                    text = "${currency.code} · ${activeTab.label(strings)}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
                             }
-                        },
-                        actions = {
-                            IconButton(
-                                onClick = {
-                                    onChangeThemeMode(
-                                        if (isDarkEffective) AppThemeMode.LIGHT else AppThemeMode.DARK
-                                    )
-                                },
-                                modifier = Modifier.testTag("theme_toggle_button")
-                            ) {
-                                Icon(
-                                    imageVector = if (isDarkEffective) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                    contentDescription = strings.themeLabel
-                                )
-                            }
-                            IconButton(
-                                onClick = { showCategoryManager = true },
-                                modifier = Modifier.testTag("categories_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Category,
-                                    contentDescription = strings.manageCategories
-                                )
-                            }
-                            IconButton(
-                                onClick = { showSettingsSheet = true },
-                                modifier = Modifier.testTag("settings_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Settings,
-                                    contentDescription = strings.settingsTitle
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background
-                        )
-                    )
-                },
-                bottomBar = {
-                    if (!useNavigationRail) {
-                        IosBottomTabBar(
-                            activeTab = activeTab,
-                            strings = strings,
-                            onSelectTab = { tab ->
-                                keyboardController?.hide()
-                                focusManager.clearFocus()
-                                activeTab = tab
-                            }
-                        )
-                    }
-                },
-                floatingActionButton = {
-                    FloatingActionButton(
-                        onClick = {
-                            initialEntryType = EntryType.EXPENSE
-                            editingTransaction = null
-                            showEntrySheet = true
-                        },
-                        shape = RoundedCornerShape(18.dp),
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.testTag("add_entry_fab")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = strings.addEntryTitle
-                        )
-                    }
-                }
-            ) { innerPadding ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    if (useNavigationRail) {
-                        NavigationRail(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            modifier = Modifier.fillMaxHeight()
-                        ) {
-                            FinControlTab.entries.forEach { tab ->
-                                val selected = activeTab == tab
-                                val tabLabel = tab.label(strings)
-                                NavigationRailItem(
-                                    selected = selected,
+
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(
                                     onClick = {
-                                        keyboardController?.hide()
-                                        focusManager.clearFocus()
-                                        activeTab = tab
+                                        activeRoute = XpendRoute.AI_CHAT
                                     },
-                                    icon = {
-                                        Icon(
-                                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                            contentDescription = tabLabel
-                                        )
+                                    modifier = Modifier.testTag("top_ai_chat_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = "AI Assistant",
+                                        tint = xc.purple
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        onChangeThemeMode(if (isDarkEffective) AppThemeMode.LIGHT else AppThemeMode.DARK)
                                     },
-                                    label = { Text(tabLabel) },
-                                    modifier = Modifier.testTag(tab.tag)
-                                )
+                                    modifier = Modifier.testTag("theme_toggle_button")
+                                ) {
+                                    Icon(
+                                        imageVector = if (isDarkEffective) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                                        contentDescription = strings.themeLabel,
+                                        tint = xc.textPrimary
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    bottomBar = {
+                        if (!useNavigationRail && activeRoute != XpendRoute.AI_CHAT && activeRoute != XpendRoute.AI_VOICE) {
+                            XpendIosBottomBar(
+                                activeRoute = activeRoute,
+                                strings = strings,
+                                onSelectTab = { tab ->
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus()
+                                    activeRoute = tab.route
+                                },
+                                onOpenAddSheet = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus()
+                                    showAddChooser = true
+                                }
+                            )
+                        }
+                    },
+                    floatingActionButton = {
+                        if (useNavigationRail && activeRoute != XpendRoute.AI_CHAT && activeRoute != XpendRoute.AI_VOICE) {
+                            FloatingActionButton(
+                                onClick = { showAddChooser = true },
+                                containerColor = xc.purple,
+                                contentColor = Color.White,
+                                modifier = Modifier.testTag("add_entry_fab")
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = strings.addEntryTitle)
                             }
                         }
                     }
-
-                    Box(
+                ) { innerPadding ->
+                    Row(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.TopCenter
+                            .fillMaxSize()
+                            .padding(innerPadding)
                     ) {
-                        val contentModifier = Modifier.widthIn(max = 760.dp)
-                        when (activeTab) {
-                            FinControlTab.DASHBOARD -> {
-                                MainDashboard(
-                                    selectedMonth = selectedMonth,
-                                    userProfile = userProfile,
-                                    monthlyOverviewState = monthlyOverviewState,
-                                    monthTransactionsState = monthTransactionsState,
-                                    categoriesMap = categoriesMap,
-                                    currency = currency,
-                                    onPreviousMonth = viewModel::selectPreviousMonth,
-                                    onNextMonth = viewModel::selectNextMonth,
-                                    onOpenLedger = { activeTab = FinControlTab.LEDGER },
-                                    onOpenMonthly = { activeTab = FinControlTab.MONTHLY },
-                                    onOpenBudgets = { activeTab = FinControlTab.BUDGETS },
-                                    onOpenProfileSettings = { showSettingsSheet = true },
-                                    onAddIncome = {
-                                        initialEntryType = EntryType.INCOME
-                                        editingTransaction = null
-                                        showEntrySheet = true
-                                    },
-                                    onEditTransaction = { tx ->
-                                        initialEntryType = tx.entryType()
-                                        editingTransaction = tx
-                                        showEntrySheet = true
-                                    },
-                                    modifier = contentModifier
-                                )
+                        if (useNavigationRail) {
+                            NavigationRail(
+                                containerColor = xc.navBg,
+                                modifier = Modifier.fillMaxHeight()
+                            ) {
+                                BottomNavTab.entries.forEach { tab ->
+                                    val selected = isTabActive(tab, activeRoute)
+                                    val label = tab.label(strings)
+                                    NavigationRailItem(
+                                        selected = selected,
+                                        onClick = { activeRoute = tab.route },
+                                        icon = {
+                                            Icon(
+                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                contentDescription = label
+                                            )
+                                        },
+                                        label = { Text(label) },
+                                        modifier = Modifier.testTag(tab.tag)
+                                    )
+                                }
                             }
+                        }
 
-                            FinControlTab.LEDGER -> {
-                                LedgerTab(
-                                    selectedMonth = selectedMonth,
-                                    groupsState = dailyGroupsState,
-                                    categories = activeCategories,
-                                    categoriesMap = categoriesMap,
-                                    currency = currency,
-                                    searchQuery = searchQuery,
-                                    selectedCategoryFilter = categoryFilter,
-                                    entryTypeFilter = typeFilter,
-                                    onPreviousMonth = viewModel::selectPreviousMonth,
-                                    onNextMonth = viewModel::selectNextMonth,
-                                    onSearchQueryChange = viewModel::updateSearchQuery,
-                                    onToggleCategoryFilter = viewModel::toggleCategoryFilter,
-                                    onToggleTypeFilter = viewModel::setEntryTypeFilter,
-                                    onEditTransaction = { tx ->
-                                        initialEntryType = tx.entryType()
-                                        editingTransaction = tx
-                                        showEntrySheet = true
-                                    },
-                                    modifier = contentModifier
-                                )
-                            }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            contentAlignment = Alignment.TopCenter
+                        ) {
+                            val contentModifier = Modifier.widthIn(max = 760.dp)
+                            when (activeRoute) {
+                                XpendRoute.HOME -> {
+                                    HomeDashboardScreen(
+                                        selectedMonth = selectedMonth,
+                                        userProfile = userProfile,
+                                        totalLiquidBalance = totalLiquidBalance,
+                                        totalSavingsBalance = totalSavingsBalance,
+                                        auditSummary = auditSummary,
+                                        monthlyOverviewState = monthlyOverviewState,
+                                        monthTransactionsState = monthTransactionsState,
+                                        accountsById = accountsById,
+                                        categoriesById = categoriesMap,
+                                        primaryGoal = savingsGoals.firstOrNull(),
+                                        currency = currency,
+                                        financialStage = financialStage,
+                                        isGridView = isGridView,
+                                        isolatedCategoryName = isolatedCategoryName,
+                                        alertsCount = recurringBills.size,
+                                        onToggleGridView = viewModel::toggleHomeGridView,
+                                        onToggleIsolateCategory = viewModel::toggleIsolateCategory,
+                                        onPreviousMonth = viewModel::selectPreviousMonth,
+                                        onNextMonth = viewModel::selectNextMonth,
+                                        onOpenAlerts = { showAlertsModal = true },
+                                        onAddIncome = {
+                                            manualInitialType = XpendTxType.INCOME
+                                            editingTx = null
+                                            showManualEditor = true
+                                        },
+                                        onAddExpense = {
+                                            manualInitialType = XpendTxType.EXPENSE
+                                            editingTx = null
+                                            showManualEditor = true
+                                        },
+                                        onOpenAudit = { activeRoute = XpendRoute.AUDIT_MONTHLY },
+                                        onOpenCategoryAudit = { catName ->
+                                            viewModel.openCategoryAudit(catName, isAnnualScope = false, returnToYearly = false)
+                                            activeRoute = XpendRoute.AUDIT_CATEGORY
+                                        },
+                                        onOpenPlanning = { activeRoute = XpendRoute.PLANNING },
+                                        onSelectTransaction = { inspectingTx = it },
+                                        modifier = contentModifier
+                                    )
+                                }
 
-                            FinControlTab.MONTHLY -> {
-                                MonthlyTab(
-                                    selectedMonth = selectedMonth,
-                                    overviewState = monthlyOverviewState,
-                                    monthTransactionsState = monthTransactionsState,
-                                    categoriesMap = categoriesMap,
-                                    currency = currency,
-                                    onPreviousMonth = viewModel::selectPreviousMonth,
-                                    onNextMonth = viewModel::selectNextMonth,
-                                    onAddIncome = {
-                                        initialEntryType = EntryType.INCOME
-                                        editingTransaction = null
-                                        showEntrySheet = true
-                                    },
-                                    onEditTransaction = { tx ->
-                                        initialEntryType = tx.entryType()
-                                        editingTransaction = tx
-                                        showEntrySheet = true
-                                    },
-                                    modifier = contentModifier
-                                )
-                            }
+                                XpendRoute.ACTIVITY -> {
+                                    ActivityLedgerScreen(
+                                        dailyGroupsState = dailyGroupsState,
+                                        accountsById = accountsById,
+                                        categoriesById = categoriesMap,
+                                        currency = currency,
+                                        searchQuery = searchQuery,
+                                        activeTypeFilter = xpendActivityFilter,
+                                        onSearchQueryChange = viewModel::updateSearchQuery,
+                                        onSelectTypeFilter = viewModel::setXpendActivityFilter,
+                                        onOpenAddModal = { showAddChooser = true },
+                                        onSelectTransaction = { inspectingTx = it },
+                                        modifier = contentModifier
+                                    )
+                                }
 
-                            FinControlTab.ANNUAL -> {
-                                AnnualTab(
-                                    selectedYear = selectedAnnualYear,
-                                    annualState = annualOverviewState,
-                                    currency = currency,
-                                    onPreviousYear = viewModel::selectPreviousYear,
-                                    onNextYear = viewModel::selectNextYear,
-                                    modifier = contentModifier
-                                )
-                            }
+                                XpendRoute.AUDIT_MONTHLY -> {
+                                    MonthlyAuditScreen(
+                                        selectedMonth = selectedMonth,
+                                        auditSummary = auditSummary,
+                                        dailySeries = dailySeries,
+                                        monthlyOverviewState = monthlyOverviewState,
+                                        monthTransactionsState = monthTransactionsState,
+                                        accountsById = accountsById,
+                                        categoriesById = categoriesMap,
+                                        currency = currency,
+                                        onPreviousMonth = viewModel::selectPreviousMonth,
+                                        onNextMonth = viewModel::selectNextMonth,
+                                        onSelectYearAndMonth = viewModel::selectMonth,
+                                        onSwitchToYearly = { activeRoute = XpendRoute.AUDIT_YEARLY },
+                                        onOpenCategoryAudit = { catName ->
+                                            viewModel.openCategoryAudit(catName, isAnnualScope = false, returnToYearly = false)
+                                            activeRoute = XpendRoute.AUDIT_CATEGORY
+                                        },
+                                        onSelectTransaction = { inspectingTx = it },
+                                        onOpenExport = { exportContext = it },
+                                        modifier = contentModifier
+                                    )
+                                }
 
-                            FinControlTab.BUDGETS -> {
-                                BudgetsTab(
-                                    selectedMonth = selectedMonth,
-                                    allocationsState = budgetRowsState,
-                                    monthlyTargetBudget = monthlyTarget,
-                                    currency = currency,
-                                    onPreviousMonth = viewModel::selectPreviousMonth,
-                                    onNextMonth = viewModel::selectNextMonth,
-                                    onUpdateCategoryBudget = viewModel::updateCategoryBudget,
-                                    onCopyPreviousMonth = viewModel::copyPreviousMonthBudgets,
-                                    onApplyRecurringAndLoans = viewModel::applyRecurringAndLoanDeductions,
-                                    onSaveCategory = viewModel::saveCategory,
-                                    onArchiveCategory = viewModel::archiveCategory,
-                                    onDeleteCategory = viewModel::deleteCategory,
-                                    onOpenCategoryManager = { showCategoryManager = true },
-                                    onUpdateMonthlyTarget = { newTarget ->
-                                        viewModel.updateSettings(currency.code, newTarget) {}
-                                    },
-                                    modifier = contentModifier
-                                )
+                                XpendRoute.AUDIT_YEARLY -> {
+                                    val yearTxs = remember(allTransactions, selectedAnnualYear) {
+                                        allTransactions.filter { it.yearMonth.startsWith("$selectedAnnualYear-") }
+                                    }
+                                    YearlyAuditScreen(
+                                        selectedYear = selectedAnnualYear,
+                                        annualState = annualOverviewState,
+                                        monthlySeries = yearlyMonthlySeries,
+                                        allYearTransactions = yearTxs,
+                                        currency = currency,
+                                        onSelectYear = viewModel::selectYear,
+                                        onSwitchToMonthly = { activeRoute = XpendRoute.AUDIT_MONTHLY },
+                                        onSelectMonthAndOpenAudit = { month1to12 ->
+                                            viewModel.selectMonth(selectedAnnualYear, month1to12)
+                                            activeRoute = XpendRoute.AUDIT_MONTHLY
+                                        },
+                                        onOpenCategoryAuditAnnual = { catName ->
+                                            viewModel.openCategoryAudit(catName, isAnnualScope = true, returnToYearly = true)
+                                            activeRoute = XpendRoute.AUDIT_CATEGORY
+                                        },
+                                        onOpenExport = { exportContext = it },
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                XpendRoute.AUDIT_CATEGORY -> {
+                                    CategoryAuditScreen(
+                                        categoryName = auditCategoryName,
+                                        isAnnualScope = auditIsAnnualScope,
+                                        returnToYearly = auditReturnToYearly,
+                                        selectedMonth = selectedMonth,
+                                        selectedYear = selectedAnnualYear,
+                                        allTransactions = allTransactions,
+                                        accountsById = accountsById,
+                                        categoriesById = categoriesMap,
+                                        currency = currency,
+                                        filters = auditFilters,
+                                        onUpdateFilters = viewModel::updateAuditFilters,
+                                        onClearFilters = viewModel::clearAuditFilters,
+                                        onBack = {
+                                            activeRoute = if (auditReturnToYearly) XpendRoute.AUDIT_YEARLY else XpendRoute.AUDIT_MONTHLY
+                                        },
+                                        onSelectTransaction = { inspectingTx = it },
+                                        onOpenExport = { exportContext = it },
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                XpendRoute.PLANNING -> {
+                                    PlanningKamaitiScreen(
+                                        selectedMonth = selectedMonth,
+                                        auditSummary = auditSummary,
+                                        financialStage = financialStage,
+                                        kamaitiGroup = kamaitiGroup,
+                                        savingsGoals = savingsGoals,
+                                        budgetRowsState = budgetRowsState,
+                                        monthlyTargetBudget = monthlyTarget,
+                                        currency = currency,
+                                        onPreviousMonth = viewModel::selectPreviousMonth,
+                                        onNextMonth = viewModel::selectNextMonth,
+                                        onUpdateCategoryBudget = viewModel::updateCategoryBudget,
+                                        onCopyPreviousMonth = viewModel::copyPreviousMonthBudgets,
+                                        onApplyRecurringAndLoans = viewModel::applyRecurringAndLoanDeductions,
+                                        onOpenCategoryManager = { showCategoryManager = true },
+                                        onSaveSavingsGoal = { goal -> viewModel.saveSavingsGoal(goal) },
+                                        onDeleteSavingsGoal = { id -> viewModel.deleteSavingsGoal(id) },
+                                        onSaveKamaiti = { kam -> viewModel.saveKamaiti(kam) },
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                XpendRoute.AI_CHAT -> {
+                                    AiChatScreen(
+                                        messages = aiMessages,
+                                        pendingDraft = pendingAiDraft,
+                                        isThinking = isAiThinking,
+                                        accounts = accounts,
+                                        categories = activeCategories,
+                                        currency = currency,
+                                        onSendPrompt = viewModel::sendAiPrompt,
+                                        onUpdateDraft = viewModel::updatePendingAiDraft,
+                                        onDiscardDraft = viewModel::discardPendingAiDraft,
+                                        onConfirmDraft = {
+                                            viewModel.confirmPendingAiDraft {
+                                                activeRoute = XpendRoute.ACTIVITY
+                                            }
+                                        },
+                                        onOpenVoice = { activeRoute = XpendRoute.AI_VOICE },
+                                        onBack = { activeRoute = XpendRoute.HOME },
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                XpendRoute.AI_VOICE -> {
+                                    AiVoiceScreen(
+                                        onTranscriptReadyForAi = { text ->
+                                            viewModel.sendAiPrompt(text)
+                                            activeRoute = XpendRoute.AI_CHAT
+                                        },
+                                        onBack = { activeRoute = XpendRoute.AI_CHAT },
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                XpendRoute.PROFILE -> {
+                                    ProfileWealthScreen(
+                                        userEmail = userEmail,
+                                        storageMode = storageMode,
+                                        themeMode = themeMode,
+                                        userProfile = userProfile,
+                                        selectedMonth = selectedMonth,
+                                        netWorth = netWorth,
+                                        totalLiquidBalance = totalLiquidBalance,
+                                        accounts = accounts,
+                                        allTransactions = allTransactions,
+                                        kamaitiGroup = kamaitiGroup,
+                                        currency = currency,
+                                        languageCode = languageCode,
+                                        monthlyTargetBudget = monthlyTarget,
+                                        onChangeThemeMode = onChangeThemeMode,
+                                        onSaveProfileAndPreferences = { name, role, langCode, currCode, capPkr ->
+                                            viewModel.updateProfileAndSettings(name, role, langCode, currCode, capPkr) {}
+                                        },
+                                        onSaveFinancialAccount = { acc -> viewModel.saveFinancialAccount(acc) },
+                                        onUpdateWealthAndDebt = { gold, loan -> viewModel.updateWealthAndDebt(gold, loan) },
+                                        onOpenTransferModal = {
+                                            manualInitialType = XpendTxType.TRANSFER
+                                            editingTx = null
+                                            showManualEditor = true
+                                        },
+                                        onOpenAudit = { activeRoute = XpendRoute.AUDIT_MONTHLY },
+                                        onOpenPlanning = { activeRoute = XpendRoute.PLANNING },
+                                        onLoadSampleData = { viewModel.loadSampleDataset() },
+                                        onResetMonthClick = { showResetMonthDialog = true },
+                                        onClearAllClick = { showClearAllDialog = true },
+                                        onRestartOnboarding = onRestartOnboarding,
+                                        onBackupLocalToGoogleCloud = { onBackupLocalToGoogleCloud(showSnackbar) },
+                                        onRestoreFromGoogleCloud = { onRestoreFromGoogleCloud(showSnackbar) },
+                                        onSwitchToGoogleCloud = { onSwitchToGoogleCloud(showSnackbar) },
+                                        onSwitchToLocal = onSwitchToLocal,
+                                        onSignOut = onSignOut,
+                                        modifier = contentModifier
+                                    )
+                                }
                             }
                         }
                     }
@@ -668,38 +984,105 @@ fun FinControlShell(
             }
         }
 
-        if (showEntrySheet) {
-            EntryEditorSheet(
-                editingTransaction = editingTransaction,
-                initialEntryType = initialEntryType,
+        if (showAddChooser) {
+            AddFinancialEventSheet(
+                onDismiss = { showAddChooser = false },
+                onSelectManual = {
+                    showAddChooser = false
+                    manualInitialType = XpendTxType.EXPENSE
+                    editingTx = null
+                    showManualEditor = true
+                },
+                onSelectAiChat = {
+                    showAddChooser = false
+                    activeRoute = XpendRoute.AI_CHAT
+                },
+                onSelectAiVoice = {
+                    showAddChooser = false
+                    activeRoute = XpendRoute.AI_VOICE
+                }
+            )
+        }
+
+        if (showManualEditor) {
+            val defaultMillis = remember(selectedMonth) {
+                DateUtils.firstDayNoonMillis(selectedMonth) + (11L * 86_400_000L)
+            }
+            ManualTxEditorModal(
+                editingTx = editingTx,
+                initialXpendType = manualInitialType,
+                defaultDateMillis = defaultMillis,
                 categories = activeCategories,
+                accounts = accounts,
                 currency = currency,
                 onDismiss = {
-                    showEntrySheet = false
-                    editingTransaction = null
+                    showManualEditor = false
+                    editingTx = null
                 },
-                onSave = { existingId, amount, type, categoryId, dateMillis, method, note, recurring, loan ->
+                onSave = { existingId, amountPkr, entryType, xpendType, status, catId, catName, subcat,
+                           title, dateMillis, accId, toAccId, pm, pmLabel, note, principalPkr, feePkr, rec, loan ->
                     viewModel.saveTransaction(
                         existingId = existingId,
-                        amount = amount,
-                        type = type,
-                        categoryId = categoryId,
+                        amount = amountPkr,
+                        type = entryType,
+                        xpendType = xpendType,
+                        status = status,
+                        categoryId = catId,
+                        categoryName = catName,
+                        subcategory = subcat,
+                        title = title,
                         dateMillis = dateMillis,
-                        paymentMethod = method,
+                        accountId = accId,
+                        toAccountId = toAccId,
+                        paymentMethod = pm,
+                        paymentMethodLabel = pmLabel,
                         note = note,
-                        recurring = recurring,
+                        principalAmount = principalPkr,
+                        feeAmount = feePkr,
+                        recurring = rec,
                         loan = loan
                     ) {
-                        showEntrySheet = false
-                        editingTransaction = null
+                        showManualEditor = false
+                        editingTx = null
                     }
                 },
                 onDelete = { txId ->
                     viewModel.deleteTransaction(txId) {
-                        showEntrySheet = false
-                        editingTransaction = null
+                        showManualEditor = false
+                        editingTx = null
                     }
                 }
+            )
+        }
+
+        inspectingTx?.let { tx ->
+            TxDoubleEntryAuditModal(
+                tx = tx,
+                accountsById = accountsById,
+                categoriesById = categoriesMap,
+                currency = currency,
+                onDismiss = { inspectingTx = null },
+                onEdit = {
+                    val target = inspectingTx
+                    inspectingTx = null
+                    editingTx = target
+                    showManualEditor = true
+                },
+                onDelete = { txId ->
+                    viewModel.deleteTransaction(txId) {
+                        inspectingTx = null
+                    }
+                }
+            )
+        }
+
+        if (showAlertsModal) {
+            AlertsNotificationModal(
+                bills = recurringBills,
+                currency = currency,
+                onDismiss = { showAlertsModal = false },
+                onOpenActivity = { activeRoute = XpendRoute.ACTIVITY },
+                onOpenPlanning = { activeRoute = XpendRoute.PLANNING }
             )
         }
 
@@ -713,180 +1096,169 @@ fun FinControlShell(
             )
         }
 
-        if (showQuickResetMonthDialog) {
+        exportContext?.let { ctx ->
+            val yrTxs = remember(allTransactions, ctx.year) {
+                allTransactions.filter { it.yearMonth.startsWith("${ctx.year}-") }
+            }
+            ExportAuditDialog(
+                exportContext = ctx,
+                userProfile = userProfile,
+                accountsById = accountsById,
+                categoriesById = categoriesMap,
+                allYearTransactions = yrTxs,
+                onDismiss = { exportContext = null },
+                onExportStatusMessage = showSnackbar
+            )
+        }
+
+        if (showResetMonthDialog) {
             ResetMonthConfirmDialog(
                 monthLabel = selectedMonth.displayLabel(),
-                onDismiss = { showQuickResetMonthDialog = false },
+                onDismiss = { showResetMonthDialog = false },
                 onConfirm = { resetBudgets ->
                     viewModel.resetCurrentMonth(resetBudgets) {
-                        showQuickResetMonthDialog = false
+                        showResetMonthDialog = false
                     }
                 }
             )
         }
 
-        if (showSettingsSheet) {
-            SettingsSheet(
-                userEmail = userEmail,
-                storageMode = storageMode,
-                userProfile = userProfile,
-                selectedMonthLabel = selectedMonth.displayLabel(),
-                currentCurrency = currency,
-                currentMonthlyTarget = monthlyTarget,
-                themeMode = themeMode,
-                onChangeThemeMode = onChangeThemeMode,
-                onDismiss = { showSettingsSheet = false },
-                onSaveProfileAndPreferences = { name, role, langCode, code, target ->
-                    viewModel.updateProfileAndSettings(
-                        displayName = name,
-                        profileRole = role,
-                        languageCode = langCode,
-                        currencyCode = code,
-                        monthlyTargetBudget = target
-                    ) {
-                        showSettingsSheet = false
-                    }
-                },
-                onOpenCategoryManager = {
-                    showSettingsSheet = false
-                    showCategoryManager = true
-                },
-                onShareMonthlySummary = {
-                    val stats = (monthlyOverviewState as? UiState.Success)?.data
-                    val txs = (monthTransactionsState as? UiState.Success)?.data.orEmpty()
-                    if (stats != null) {
-                        val text = buildMonthlyExportText(
-                            monthLabel = selectedMonth.displayLabel(),
-                            currency = currency,
-                            stats = stats,
-                            transactions = txs,
-                            categoriesMap = categoriesMap
-                        )
-                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                            putExtra(Intent.EXTRA_SUBJECT, "Eye for Income Summary — ${selectedMonth.displayLabel()}")
-                            putExtra(Intent.EXTRA_TEXT, text)
-                            type = "text/plain"
-                        }
-                        context.startActivity(Intent.createChooser(sendIntent, strings.exportShareSummary))
-                    }
-                },
-                onResetMonth = { resetBudgets ->
-                    viewModel.resetCurrentMonth(resetBudgets) {
-                        showSettingsSheet = false
-                    }
-                },
-                onClearAllEntries = { clearBudgets ->
+        if (showClearAllDialog) {
+            ClearAllHistoryConfirmDialog(
+                onDismiss = { showClearAllDialog = false },
+                onConfirm = { clearBudgets ->
                     viewModel.clearAllEntries(clearBudgets) {
-                        showSettingsSheet = false
+                        showClearAllDialog = false
                     }
-                },
-                onBackupLocalToGoogleCloud = {
-                    showSettingsSheet = false
-                    onBackupLocalToGoogleCloud(showSnackbar)
-                },
-                onRestoreFromGoogleCloud = {
-                    showSettingsSheet = false
-                    onRestoreFromGoogleCloud(showSnackbar)
-                },
-                onSwitchToGoogleCloud = {
-                    showSettingsSheet = false
-                    onSwitchToGoogleCloud(showSnackbar)
-                },
-                onSwitchToLocal = {
-                    showSettingsSheet = false
-                    onSwitchToLocal()
-                },
-                onSignOut = {
-                    showSettingsSheet = false
-                    onSignOut()
                 }
             )
         }
     }
 }
 
+private fun isTabActive(tab: BottomNavTab, route: XpendRoute): Boolean = when (tab) {
+    BottomNavTab.HOME -> route == XpendRoute.HOME
+    BottomNavTab.ACTIVITY -> route == XpendRoute.ACTIVITY
+    BottomNavTab.AUDIT -> route == XpendRoute.AUDIT_MONTHLY || route == XpendRoute.AUDIT_YEARLY || route == XpendRoute.AUDIT_CATEGORY
+    BottomNavTab.PROFILE -> route == XpendRoute.PROFILE || route == XpendRoute.PLANNING
+}
+
 @Composable
-private fun IosBottomTabBar(
-    activeTab: FinControlTab,
+private fun XpendIosBottomBar(
+    activeRoute: XpendRoute,
     strings: AppStrings,
-    onSelectTab: (FinControlTab) -> Unit
+    onSelectTab: (BottomNavTab) -> Unit,
+    onOpenAddSheet: () -> Unit
 ) {
+    val xc = LocalXpendColors.current
     Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+        color = xc.navBg,
         tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        shadowElevation = 10.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
-            )
+            HorizontalDivider(thickness = 0.6.dp, color = xc.glassBorder)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                FinControlTab.entries.forEach { tab ->
-                    val selected = activeTab == tab
-                    val label = tab.label(strings)
-                    val iconScale by animateFloatAsState(
-                        targetValue = if (selected) 1.08f else 1f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioMediumBouncy,
-                            stiffness = Spring.StiffnessMedium
-                        ),
-                        label = "tab_icon_scale"
+                // Left 2 tabs
+                listOf(BottomNavTab.HOME, BottomNavTab.ACTIVITY).forEach { tab ->
+                    IosTabItem(
+                        tab = tab,
+                        selected = isTabActive(tab, activeRoute),
+                        strings = strings,
+                        onClick = { onSelectTab(tab) },
+                        modifier = Modifier.weight(1f)
                     )
-                    val tint by animateColorAsState(
-                        targetValue = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        label = "tab_item_color"
-                    )
-                    val interactionSource = remember { MutableInteractionSource() }
+                }
 
-                    Column(
+                // Center glowing "+" FAB slot (iOS docked command center CTA)
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 56.dp)
-                            .clickable(
-                                interactionSource = interactionSource,
-                                indication = ripple(bounded = false, radius = 28.dp),
-                                role = Role.Tab,
-                                onClick = { onSelectTab(tab) }
-                            )
-                            .padding(vertical = 6.dp)
-                            .testTag(tab.tag),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                            .offset(y = (-6).dp)
+                            .size(54.dp)
+                            .shadow(16.dp, CircleShape, ambientColor = XpendCtaViolet, spotColor = XpendCtaViolet)
+                            .clip(CircleShape)
+                            .background(Brush.linearGradient(listOf(XpendCtaViolet, XpendCtaIndigo, XpendCtaBlue)))
+                            .clickable(onClick = onOpenAddSheet)
+                            .testTag("add_entry_fab"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                            contentDescription = label,
-                            tint = tint,
-                            modifier = Modifier
-                                .size(24.dp)
-                                .scale(iconScale)
-                        )
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Text(
-                            text = label,
-                            fontSize = 11.sp,
-                            lineHeight = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = strings.addEntryTitle,
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp)
                         )
                     }
                 }
+
+                // Right 2 tabs
+                listOf(BottomNavTab.AUDIT, BottomNavTab.PROFILE).forEach { tab ->
+                    IosTabItem(
+                        tab = tab,
+                        selected = isTabActive(tab, activeRoute),
+                        strings = strings,
+                        onClick = { onSelectTab(tab) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun IosTabItem(
+    tab: BottomNavTab,
+    selected: Boolean,
+    strings: AppStrings,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val xc = LocalXpendColors.current
+    val tint = if (selected) xc.purple else xc.textSecondary
+    val interactionSource = remember { MutableInteractionSource() }
+    val label = tab.label(strings)
+
+    Column(
+        modifier = modifier
+            .heightIn(min = 54.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = ripple(bounded = false, radius = 26.dp),
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(vertical = 5.dp)
+            .testTag(tab.tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+            contentDescription = label,
+            tint = tint,
+            modifier = Modifier.size(23.dp)
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = label,
+            fontSize = 10.5.sp,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+            color = tint,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

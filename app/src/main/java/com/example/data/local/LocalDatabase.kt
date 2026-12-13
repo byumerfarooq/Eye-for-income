@@ -11,6 +11,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(
@@ -35,6 +37,18 @@ data class LocalProfileEntity(
     val currencyCode: String,
     val monthlyTargetBudget: Double,
     val seededDefaults: Boolean,
+    val country: String = "Pakistan",
+    val timezone: String = "Asia/Karachi",
+    val aiConsent: Boolean = true,
+    val entryModesCsv: String = "Manual,AI Chat,AI Voice",
+    val incomeSourcesCsv: String = "Salary,Freelancing",
+    val monthlySalaryEstimate: Double = 185000.0,
+    val monthlyFreelanceEstimate: Double = 65000.0,
+    val salaryEmployer: String = "Systems Limited",
+    val freelancePlatform: String = "Global Client Retainer",
+    val goldValue: Double = 195000.0,
+    val loanRemaining: Double = 75000.0,
+    val onboardingCompleted: Boolean = false,
     val createdAtMillis: Long,
     val updatedAtMillis: Long
 )
@@ -82,16 +96,81 @@ data class LocalTransactionEntity(
     val userId: String,
     val amount: Double,
     val type: String,
+    val xpendType: String = "EXPENSE",
+    val status: String = "COMPLETED",
     val categoryId: String,
+    val categoryName: String = "",
+    val subcategory: String = "General",
+    val title: String = "",
     val dateMillis: Long,
+    val timeLabel: String = "12:00",
     val yearMonth: String,
     val year: Long,
+    val accountId: String = "acc-meezan",
+    val toAccountId: String? = null,
     val paymentMethod: String,
+    val paymentMethodLabel: String = "Wallet",
     val note: String,
+    val principalAmount: Double = 0.0,
+    val feeAmount: Double = 0.0,
     val recurring: Boolean,
     val loan: Boolean,
     val createdAtMillis: Long,
     val updatedAtMillis: Long
+)
+
+@Entity(
+    tableName = "local_financial_accounts",
+    primaryKeys = ["userId", "id"]
+)
+data class LocalFinancialAccountEntity(
+    val id: String,
+    val userId: String,
+    val name: String,
+    val type: String,
+    val openingBalance: Double,
+    val colorHex: Long,
+    val enabled: Boolean,
+    val sortOrder: Long
+)
+
+@Entity(
+    tableName = "local_savings_goals",
+    primaryKeys = ["userId", "id"]
+)
+data class LocalSavingsGoalEntity(
+    val id: String,
+    val userId: String,
+    val name: String,
+    val savedAmount: Double,
+    val targetAmount: Double,
+    val deadline: String
+)
+
+@Entity(tableName = "local_kamaiti")
+data class LocalKamaitiEntity(
+    @PrimaryKey val userId: String,
+    val active: Boolean,
+    val groupName: String,
+    val monthlyContribution: Double,
+    val totalPool: Double,
+    val monthsPaid: Int,
+    val totalMonths: Int,
+    val payoutMonth: String,
+    val accruedReceivable: Double
+)
+
+@Entity(
+    tableName = "local_recurring_bills",
+    primaryKeys = ["userId", "id"]
+)
+data class LocalRecurringBillEntity(
+    val id: String,
+    val userId: String,
+    val name: String,
+    val amount: Double,
+    val dueLabel: String,
+    val accountName: String
 )
 
 @Dao
@@ -101,6 +180,9 @@ interface LocalFinanceDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAccount(account: LocalAccountEntity)
+
+    @Query("UPDATE local_accounts SET passwordSalt = :salt, passwordHash = :hash WHERE emailNormalized = :emailNormalized")
+    suspend fun updateAccountPassword(emailNormalized: String, salt: String, hash: String): Int
 
     @Query("SELECT * FROM local_profiles WHERE userId = :userId LIMIT 1")
     fun observeProfile(userId: String): Flow<LocalProfileEntity?>
@@ -182,6 +264,9 @@ interface LocalFinanceDao {
     @Query("SELECT * FROM local_transactions WHERE userId = :userId AND year = :year ORDER BY dateMillis DESC, createdAtMillis DESC")
     fun observeTransactionsForYear(userId: String, year: Long): Flow<List<LocalTransactionEntity>>
 
+    @Query("SELECT * FROM local_transactions WHERE userId = :userId ORDER BY dateMillis DESC, createdAtMillis DESC")
+    fun observeAllTransactions(userId: String): Flow<List<LocalTransactionEntity>>
+
     @Query("SELECT * FROM local_transactions WHERE userId = :userId AND yearMonth = :yearMonth")
     suspend fun getTransactionsForMonthOnce(userId: String, yearMonth: String): List<LocalTransactionEntity>
 
@@ -205,6 +290,58 @@ interface LocalFinanceDao {
 
     @Query("DELETE FROM local_transactions WHERE userId = :userId")
     suspend fun deleteAllTransactions(userId: String): Int
+
+    // Financial Accounts
+    @Query("SELECT * FROM local_financial_accounts WHERE userId = :userId ORDER BY sortOrder ASC")
+    fun observeFinancialAccounts(userId: String): Flow<List<LocalFinancialAccountEntity>>
+
+    @Query("SELECT * FROM local_financial_accounts WHERE userId = :userId ORDER BY sortOrder ASC")
+    suspend fun getFinancialAccountsOnce(userId: String): List<LocalFinancialAccountEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFinancialAccount(account: LocalFinancialAccountEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertFinancialAccounts(accounts: List<LocalFinancialAccountEntity>)
+
+    @Query("DELETE FROM local_financial_accounts WHERE userId = :userId")
+    suspend fun deleteAllFinancialAccounts(userId: String)
+
+    // Savings Goals
+    @Query("SELECT * FROM local_savings_goals WHERE userId = :userId")
+    fun observeSavingsGoals(userId: String): Flow<List<LocalSavingsGoalEntity>>
+
+    @Query("SELECT * FROM local_savings_goals WHERE userId = :userId")
+    suspend fun getSavingsGoalsOnce(userId: String): List<LocalSavingsGoalEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSavingsGoal(goal: LocalSavingsGoalEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertSavingsGoals(goals: List<LocalSavingsGoalEntity>)
+
+    @Query("DELETE FROM local_savings_goals WHERE userId = :userId AND id = :goalId")
+    suspend fun deleteSavingsGoal(userId: String, goalId: String)
+
+    // Kamaiti
+    @Query("SELECT * FROM local_kamaiti WHERE userId = :userId LIMIT 1")
+    fun observeKamaiti(userId: String): Flow<LocalKamaitiEntity?>
+
+    @Query("SELECT * FROM local_kamaiti WHERE userId = :userId LIMIT 1")
+    suspend fun getKamaitiOnce(userId: String): LocalKamaitiEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertKamaiti(kamaiti: LocalKamaitiEntity)
+
+    // Recurring Bills
+    @Query("SELECT * FROM local_recurring_bills WHERE userId = :userId")
+    fun observeRecurringBills(userId: String): Flow<List<LocalRecurringBillEntity>>
+
+    @Query("SELECT * FROM local_recurring_bills WHERE userId = :userId")
+    suspend fun getRecurringBillsOnce(userId: String): List<LocalRecurringBillEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRecurringBills(bills: List<LocalRecurringBillEntity>)
 }
 
 @Database(
@@ -213,15 +350,98 @@ interface LocalFinanceDao {
         LocalProfileEntity::class,
         LocalCategoryEntity::class,
         LocalBudgetEntity::class,
-        LocalTransactionEntity::class
+        LocalTransactionEntity::class,
+        LocalFinancialAccountEntity::class,
+        LocalSavingsGoalEntity::class,
+        LocalKamaitiEntity::class,
+        LocalRecurringBillEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class LocalFinanceDatabase : RoomDatabase() {
     abstract fun financeDao(): LocalFinanceDao
 
     companion object {
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN country TEXT NOT NULL DEFAULT 'Pakistan'")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN timezone TEXT NOT NULL DEFAULT 'Asia/Karachi'")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN aiConsent INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN entryModesCsv TEXT NOT NULL DEFAULT 'Manual,AI Chat,AI Voice'")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN incomeSourcesCsv TEXT NOT NULL DEFAULT 'Salary,Freelancing'")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN monthlySalaryEstimate REAL NOT NULL DEFAULT 185000.0")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN monthlyFreelanceEstimate REAL NOT NULL DEFAULT 65000.0")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN salaryEmployer TEXT NOT NULL DEFAULT 'Systems Limited'")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN freelancePlatform TEXT NOT NULL DEFAULT 'Global Client Retainer'")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN goldValue REAL NOT NULL DEFAULT 195000.0")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN loanRemaining REAL NOT NULL DEFAULT 75000.0")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN onboardingCompleted INTEGER NOT NULL DEFAULT 0")
+
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN xpendType TEXT NOT NULL DEFAULT 'EXPENSE'")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN status TEXT NOT NULL DEFAULT 'COMPLETED'")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN categoryName TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN subcategory TEXT NOT NULL DEFAULT 'General'")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN title TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN timeLabel TEXT NOT NULL DEFAULT '12:00'")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN accountId TEXT NOT NULL DEFAULT 'acc-meezan'")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN toAccountId TEXT")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN paymentMethodLabel TEXT NOT NULL DEFAULT 'Wallet'")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN principalAmount REAL NOT NULL DEFAULT 0.0")
+                db.execSQL("ALTER TABLE local_transactions ADD COLUMN feeAmount REAL NOT NULL DEFAULT 0.0")
+
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `local_financial_accounts` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `openingBalance` REAL NOT NULL,
+                        `colorHex` INTEGER NOT NULL,
+                        `enabled` INTEGER NOT NULL,
+                        `sortOrder` INTEGER NOT NULL,
+                        PRIMARY KEY(`userId`, `id`)
+                    )"""
+                )
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `local_savings_goals` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `savedAmount` REAL NOT NULL,
+                        `targetAmount` REAL NOT NULL,
+                        `deadline` TEXT NOT NULL,
+                        PRIMARY KEY(`userId`, `id`)
+                    )"""
+                )
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `local_kamaiti` (
+                        `userId` TEXT NOT NULL,
+                        `active` INTEGER NOT NULL,
+                        `groupName` TEXT NOT NULL,
+                        `monthlyContribution` REAL NOT NULL,
+                        `totalPool` REAL NOT NULL,
+                        `monthsPaid` INTEGER NOT NULL,
+                        `totalMonths` INTEGER NOT NULL,
+                        `payoutMonth` TEXT NOT NULL,
+                        `accruedReceivable` REAL NOT NULL,
+                        PRIMARY KEY(`userId`)
+                    )"""
+                )
+                db.execSQL(
+                    """CREATE TABLE IF NOT EXISTS `local_recurring_bills` (
+                        `id` TEXT NOT NULL,
+                        `userId` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `amount` REAL NOT NULL,
+                        `dueLabel` TEXT NOT NULL,
+                        `accountName` TEXT NOT NULL,
+                        PRIMARY KEY(`userId`, `id`)
+                    )"""
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: LocalFinanceDatabase? = null
 
@@ -231,7 +451,11 @@ abstract class LocalFinanceDatabase : RoomDatabase() {
                     context.applicationContext,
                     LocalFinanceDatabase::class.java,
                     "eye_for_income_local.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

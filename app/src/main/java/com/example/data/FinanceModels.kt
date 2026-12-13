@@ -16,6 +16,60 @@ enum class EntryType(val label: String) {
     }
 }
 
+enum class XpendTxType(val label: String) {
+    INCOME("Income"),
+    EXPENSE("Expense"),
+    TRANSFER("Own Transfer"),
+    SAVINGS("Savings"),
+    INVESTMENT("Investment"),
+    LOAN_REPAYMENT("Loan Repayment");
+
+    companion object {
+        fun fromRaw(raw: String?): XpendTxType =
+            entries.firstOrNull { it.name == raw } ?: EXPENSE
+    }
+}
+
+enum class TxStatus(val label: String) {
+    COMPLETED("COMPLETED"),
+    CANCELLED("CANCELLED");
+
+    companion object {
+        fun fromRaw(raw: String?): TxStatus =
+            entries.firstOrNull { it.name == raw } ?: COMPLETED
+    }
+}
+
+enum class AccountType(val label: String) {
+    BANK("BANK"),
+    WALLET("WALLET"),
+    CASH("CASH"),
+    SAVINGS("SAVINGS");
+
+    companion object {
+        fun fromRaw(raw: String?): AccountType =
+            entries.firstOrNull { it.name == raw } ?: BANK
+    }
+}
+
+enum class FinancialStage(val label: String, val badgeText: String, val guidance: String) {
+    STABILITY(
+        label = "STABILITY STAGE",
+        badgeText = "STABILITY",
+        guidance = "Focus on stabilizing essential living costs and tracking every outgoing rupee."
+    ),
+    SECURITY(
+        label = "SECURITY STAGE",
+        badgeText = "SECURITY",
+        guidance = "Essentials & bills are covered. Prioritize emergency reserve before high-risk investments."
+    ),
+    GROWTH(
+        label = "GROWTH STAGE",
+        badgeText = "GROWTH",
+        guidance = "Strong monthly surplus! Scale emergency targets, Kamaiti, and long-term mutual funds."
+    )
+}
+
 enum class PaymentMethod(val label: String) {
     CARD("Card"),
     CASH("Cash"),
@@ -29,19 +83,19 @@ enum class PaymentMethod(val label: String) {
 }
 
 enum class CurrencyOption(val code: String, val symbol: String, val displayName: String) {
+    PKR("PKR", "Rs. ", "Pakistani Rupee (Rs.)"),
     USD("USD", "$", "US Dollar ($)"),
     EUR("EUR", "€", "Euro (€)"),
     GBP("GBP", "£", "British Pound (£)"),
-    PKR("PKR", "₨", "Pakistani Rupee (₨)"),
     INR("INR", "₹", "Indian Rupee (₹)"),
-    AED("AED", "د.إ", "UAE Dirham (د.إ)"),
+    AED("AED", "د.إ ", "UAE Dirham (د.إ)"),
     JPY("JPY", "¥", "Japanese Yen (¥)"),
     CAD("CAD", "C$", "Canadian Dollar (C$)"),
     AUD("AUD", "A$", "Australian Dollar (A$)");
 
     companion object {
         fun fromCode(code: String?): CurrencyOption =
-            entries.firstOrNull { it.code == code } ?: USD
+            entries.firstOrNull { it.code == code } ?: PKR
     }
 }
 
@@ -51,11 +105,23 @@ data class UserProfile(
     @DocumentId val id: String = "",
     val userId: String = "",
     val displayName: String = "",
-    val profileRole: String = "Personal",
+    val profileRole: String = "Salaried Professional",
     val languageCode: String = "en",
-    val currencyCode: String = "USD",
-    val monthlyTargetBudget: Double = 2500.0,
+    val currencyCode: String = "PKR",
+    val monthlyTargetBudget: Double = 99000.0,
     val seededDefaults: Boolean = false,
+    val country: String = "Pakistan",
+    val timezone: String = "Asia/Karachi",
+    val aiConsent: Boolean = true,
+    val entryModesCsv: String = "Manual,AI Chat,AI Voice",
+    val incomeSourcesCsv: String = "Salary,Freelancing",
+    val monthlySalaryEstimate: Double = 185000.0,
+    val monthlyFreelanceEstimate: Double = 65000.0,
+    val salaryEmployer: String = "Systems Limited",
+    val freelancePlatform: String = "Global Client Retainer",
+    val goldValue: Double = 195000.0,
+    val loanRemaining: Double = 75000.0,
+    val onboardingCompleted: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
@@ -67,7 +133,7 @@ data class FinanceCategory(
     val name: String = "",
     val type: String = EntryType.EXPENSE.name,
     val iconKey: String = "more_horiz",
-    val colorHex: Long = 0xFF0E5A43L,
+    val colorHex: Long = 0xFF8B5CF6L,
     val sortOrder: Long = 0L,
     val archived: Boolean = false,
     val recurring: Boolean = false,
@@ -95,20 +161,73 @@ data class FinanceTransaction(
     @DocumentId val id: String = "",
     val amount: Double = 0.0,
     val type: String = EntryType.EXPENSE.name,
+    val xpendType: String = XpendTxType.EXPENSE.name,
+    val status: String = TxStatus.COMPLETED.name,
     val categoryId: String = "",
+    val categoryName: String = "",
+    val subcategory: String = "General",
+    val title: String = "",
     val dateMillis: Long = 0L,
+    val timeLabel: String = "12:00",
     val yearMonth: String = "",
     val year: Long = 2026L,
-    val paymentMethod: String = PaymentMethod.CARD.name,
+    val accountId: String = "acc-meezan",
+    val toAccountId: String? = null,
+    val paymentMethod: String = PaymentMethod.WALLET.name,
+    val paymentMethodLabel: String = "Wallet",
     val note: String = "",
+    val principalAmount: Double = 0.0,
+    val feeAmount: Double = 0.0,
     val recurring: Boolean = false,
     val loan: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun entryType(): EntryType = EntryType.fromRaw(type)
+    fun resolvedXpendType(): XpendTxType = XpendTxType.fromRaw(xpendType.ifBlank { type })
+    fun resolvedStatus(): TxStatus = TxStatus.fromRaw(status)
     fun method(): PaymentMethod = PaymentMethod.fromRaw(paymentMethod)
+    fun displayTitle(fallbackCatName: String): String =
+        title.ifBlank { note.ifBlank { fallbackCatName.ifBlank { categoryName } } }
 }
+
+data class FinancialAccount(
+    val id: String,
+    val name: String,
+    val type: AccountType,
+    val openingBalance: Double,
+    val colorHex: Long,
+    val enabled: Boolean = true,
+    val sortOrder: Long = 0L
+)
+
+data class SavingsGoal(
+    val id: String,
+    val name: String,
+    val savedAmount: Double,
+    val targetAmount: Double,
+    val deadline: String
+)
+
+data class KamaitiGroup(
+    val id: String = "kamaiti-default",
+    val active: Boolean = true,
+    val groupName: String = "Family & Colleagues Pool (10 Members)",
+    val monthlyContribution: Double = 20000.0,
+    val totalPool: Double = 200000.0,
+    val monthsPaid: Int = 6,
+    val totalMonths: Int = 10,
+    val payoutMonth: String = "April 2027 (Turn #8)",
+    val accruedReceivable: Double = 120000.0
+)
+
+data class RecurringBill(
+    val id: String,
+    val name: String,
+    val amount: Double,
+    val dueLabel: String,
+    val accountName: String
+)
 
 data class StarterCategoryTemplate(
     val id: String,
@@ -124,20 +243,37 @@ data class StarterCategoryTemplate(
 
 object StarterCategories {
     val defaults = listOf(
-        StarterCategoryTemplate("cat_housing", "Housing & Rent", EntryType.EXPENSE, "home", 0xFF0E5A43L, 1L, 900.0, recurring = true),
-        StarterCategoryTemplate("cat_groceries", "Groceries", EntryType.EXPENSE, "shopping_cart", 0xFF2A9D8FL, 2L, 450.0),
-        StarterCategoryTemplate("cat_utilities", "Utilities & Bills", EntryType.EXPENSE, "bolt", 0xFFD97706L, 3L, 200.0, recurring = true),
-        StarterCategoryTemplate("cat_transport", "Transport & Fuel", EntryType.EXPENSE, "directions_car", 0xFF3B82F6L, 4L, 180.0),
-        StarterCategoryTemplate("cat_dining", "Dining Out", EntryType.EXPENSE, "restaurant", 0xFFE76F51L, 5L, 200.0),
-        StarterCategoryTemplate("cat_healthcare", "Healthcare", EntryType.EXPENSE, "medical_services", 0xFF0891B2L, 6L, 120.0),
-        StarterCategoryTemplate("cat_shopping", "Shopping", EntryType.EXPENSE, "shopping_bag", 0xFF7C3AEDL, 7L, 150.0),
-        StarterCategoryTemplate("cat_entertainment", "Entertainment", EntryType.EXPENSE, "movie", 0xFFDB2777L, 8L, 100.0),
-        StarterCategoryTemplate("cat_education", "Education", EntryType.EXPENSE, "school", 0xFF6366F1L, 9L, 80.0),
-        StarterCategoryTemplate("cat_savings", "Savings & Invest", EntryType.EXPENSE, "savings", 0xFF65A30DL, 10L, 300.0, recurring = true),
-        StarterCategoryTemplate("cat_misc", "Miscellaneous", EntryType.EXPENSE, "more_horiz", 0xFF475569L, 11L, 100.0),
-        StarterCategoryTemplate("cat_salary", "Salary", EntryType.INCOME, "payments", 0xFF0D7C66L, 12L, 0.0, recurring = true),
-        StarterCategoryTemplate("cat_freelance", "Freelance", EntryType.INCOME, "work", 0xFF2B6B56L, 13L, 0.0),
-        StarterCategoryTemplate("cat_other_income", "Other Income", EntryType.INCOME, "trending_up", 0xFFB4781EL, 14L, 0.0)
+        StarterCategoryTemplate("cat_housing", "Housing", EntryType.EXPENSE, "home", 0xFF8B5CF6L, 1L, 40000.0, recurring = true),
+        StarterCategoryTemplate("cat_food", "Food & Dining", EntryType.EXPENSE, "restaurant", 0xFFF43F5EL, 2L, 18000.0),
+        StarterCategoryTemplate("cat_transport", "Transport", EntryType.EXPENSE, "directions_car", 0xFF3B82F6L, 3L, 12000.0),
+        StarterCategoryTemplate("cat_travel", "Travel", EntryType.EXPENSE, "flight", 0xFF38BDF8L, 4L, 8000.0),
+        StarterCategoryTemplate("cat_shopping", "Shopping", EntryType.EXPENSE, "shopping_bag", 0xFF10E584L, 5L, 10000.0),
+        StarterCategoryTemplate("cat_utilities", "Bills & Utilities", EntryType.EXPENSE, "bolt", 0xFFFBBF24L, 6L, 8000.0, recurring = true),
+        StarterCategoryTemplate("cat_health", "Health", EntryType.EXPENSE, "medical_services", 0xFFEC4899L, 7L, 5000.0),
+        StarterCategoryTemplate("cat_salary", "Salary", EntryType.INCOME, "payments", 0xFF10E584L, 8L, 0.0, recurring = true),
+        StarterCategoryTemplate("cat_freelance", "Freelancing", EntryType.INCOME, "work", 0xFF38BDF8L, 9L, 0.0),
+        StarterCategoryTemplate("cat_business", "Business Draw", EntryType.INCOME, "store", 0xFF8B5CF6L, 10L, 0.0),
+        StarterCategoryTemplate("cat_other_income", "Rental & Dividends", EntryType.INCOME, "trending_up", 0xFFFBBF24L, 11L, 0.0)
+    )
+}
+
+object StarterAccounts {
+    val defaults = listOf(
+        FinancialAccount("acc-meezan", "Meezan Bank Current", AccountType.BANK, 165000.0, 0xFF10E584L, true, 1L),
+        FinancialAccount("acc-sadapay", "SadaPay Wallet", AccountType.WALLET, 42500.0, 0xFF38BDF8L, true, 2L),
+        FinancialAccount("acc-cash", "Cash in Wallet", AccountType.CASH, 18000.0, 0xFFFBBF24L, true, 3L),
+        FinancialAccount("acc-savings", "Emergency Savings Pot", AccountType.SAVINGS, 110000.0, 0xFF8B5CF6L, true, 4L)
+    )
+
+    val defaultGoals = listOf(
+        SavingsGoal("goal-1", "Emergency Reserve (6 Months)", 340000.0, 500000.0, "Jun 2027"),
+        SavingsGoal("goal-2", "Honda Civic Upgrade Fund", 650000.0, 1800000.0, "Dec 2027")
+    )
+
+    val defaultBills = listOf(
+        RecurringBill("bill-1", "StormFiber Internet", 4850.0, "18 Dec", "SadaPay Wallet"),
+        RecurringBill("bill-2", "SNGPL Winter Gas Bill", 6400.0, "22 Dec", "Meezan Bank Current"),
+        RecurringBill("bill-3", "Kamaiti Installment #7", 20000.0, "25 Dec", "Meezan Bank Current")
     )
 }
 
@@ -160,7 +296,8 @@ data class CategoryMonthlySummary(
     val category: FinanceCategory,
     val spent: Double,
     val allocated: Double,
-    val transactionCount: Int
+    val transactionCount: Int,
+    val sharePct: Int = 0
 ) {
     val remaining: Double get() = allocated - spent
     val progressRatio: Float
@@ -180,6 +317,42 @@ data class MonthlyOverviewStats(
     val remainingBudget: Double get() = totalAllocatedBudget - totalExpense
     val netCashflow: Double get() = totalIncome - totalExpense
 }
+
+data class AuditPeriodSummary(
+    val income: Double = 0.0,
+    val expenses: Double = 0.0,
+    val financingFees: Double = 0.0,
+    val loanPrincipal: Double = 0.0,
+    val totalOutflow: Double = 0.0,
+    val netCashMovement: Double = 0.0,
+    val transfers: Double = 0.0,
+    val savings: Double = 0.0,
+    val investments: Double = 0.0,
+    val completedCount: Int = 0
+)
+
+data class DailySpendPoint(
+    val day: Int,
+    val amount: Double
+)
+
+data class YearlyMonthBucket(
+    val monthIndex: Int, // 0..11
+    val shortLabel: String,
+    val fullLabel: String,
+    val summary: AuditPeriodSummary
+)
+
+data class SubcategoryBreakdownRow(
+    val name: String,
+    val amount: Double,
+    val pct: Int
+)
+
+data class DoubleEntryLegs(
+    val debit: String,
+    val credit: String
+)
 
 data class MonthBarPoint(
     val month: Int,
@@ -212,4 +385,24 @@ data class BudgetAllocationRow(
     val category: FinanceCategory,
     val allocatedAmount: Double,
     val spentThisMonth: Double
+)
+
+data class AiParsedTransactionDraft(
+    val type: XpendTxType,
+    val amount: Double,
+    val category: String,
+    val subcategory: String,
+    val title: String,
+    val accountId: String,
+    val toAccountId: String?,
+    val paymentMethodLabel: String,
+    val confidenceLabel: String,
+    val isOfflineFallback: Boolean = false
+)
+
+data class ChatMessageItem(
+    val id: String,
+    val isUser: Boolean,
+    val text: String,
+    val isError: Boolean = false
 )

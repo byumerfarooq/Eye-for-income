@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Eye for Income"
+rootProject.name = "xpend"
 
 include(":app")

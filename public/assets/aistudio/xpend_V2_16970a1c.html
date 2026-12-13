@@ -1,0 +1,1702 @@
+<!-- ... existing code ... -->
+  <style>
+    /* ==========================================================================
+       1. DESIGN TOKENS & THEME SYSTEM (DARK OBSIDIAN-INDIGO & LIGHT ALABASTER)
+       ========================================================================== */
+    :root {
+      --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --studio-bg: radial-gradient(circle at 20% 20%, #15193B 0%, #070918 55%, #04050E 100%);
+      --studio-panel: rgba(17, 21, 48, 0.86);
+      --studio-border: rgba(139, 92, 246, 0.28);
+
+      /* Dynamic Device Metrics (Updated via JS for iPhone 17, 17 Pro Max, Android Flagship) */
+      --dev-width: 402px;
+      --dev-height: 874px;
+      --dev-radius: 56px;
+      --screen-radius: 46px;
+      --bezel-pad: 11px;
+      --safe-top: 54px;
+      --safe-bottom: 24px;
+      --dev-scale: 1;
+
+      /* App Dark Theme (Obsidian-Indigo Glassmorphism + Neon Mint) */
+      --app-bg: linear-gradient(165deg, #090C22 0%, #0D122E 45%, #080B1E 100%);
+      --app-ambient-1: rgba(124, 92, 255, 0.24);
+      --app-ambient-2: rgba(52, 211, 153, 0.13);
+      --glass-bg: rgba(20, 26, 58, 0.64);
+      --glass-bg-elevated: rgba(27, 34, 74, 0.8);
+      --glass-bg-subtle: rgba(255, 255, 255, 0.05);
+      --glass-border: rgba(138, 118, 255, 0.28);
+      --glass-border-strong: rgba(149, 117, 255, 0.58);
+      --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --text-muted: #64748B;
+
+      --accent-purple: #7C3AED;
+      --accent-purple-light: #8B5CF6;
+      --accent-purple-glow: rgba(124, 58, 237, 0.45);
+      --accent-mint: #34D399;
+      --accent-mint-bg: rgba(52, 211, 153, 0.15);
+      --accent-coral: #F4437A;
+      --accent-coral-bg: rgba(244, 67, 122, 0.15);
+      --accent-cyan: #38BDF8;
+      --accent-cyan-bg: rgba(56, 189, 248, 0.15);
+      --accent-amber: #FBBF24;
+      --accent-amber-bg: rgba(251, 191, 36, 0.15);
+
+      --nav-bg: rgba(11, 15, 38, 0.9);
+      --input-bg: rgba(12, 16, 40, 0.78);
+      --sheet-bg: #111636;
+    }
+
+    html[data-theme="light"] {
+      --studio-bg: radial-gradient(circle at 20% 20%, #E2E8F8 0%, #CBD5E1 100%);
+      --studio-panel: rgba(255, 255, 255, 0.9);
+      --studio-border: rgba(91, 70, 246, 0.22);
+
+      /* App Light Theme (Harmonized Frosted Alabaster) */
+      --app-bg: linear-gradient(165deg, #F4F6FC 0%, #ECEFFE 50%, #F8FAFC 100%);
+      --app-ambient-1: rgba(91, 70, 246, 0.12);
+      --app-ambient-2: rgba(14, 168, 97, 0.08);
+      --glass-bg: rgba(255, 255, 255, 0.78);
+      --glass-bg-elevated: rgba(255, 255, 255, 0.94);
+      --glass-bg-subtle: rgba(15, 23, 42, 0.045);
+      --glass-border: rgba(99, 102, 241, 0.22);
+      --glass-border-strong: rgba(91, 70, 246, 0.45);
+      --glass-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #64748B;
+
+      --accent-purple: #5B46F6;
+      --accent-purple-light: #6D5DFB;
+      --accent-purple-glow: rgba(91, 70, 246, 0.3);
+      --accent-mint: #0EA861;
+      --accent-mint-bg: rgba(14, 168, 97, 0.12);
+      --accent-coral: #E11D5A;
+      --accent-coral-bg: rgba(225, 29, 90, 0.11);
+      --accent-cyan: #0284C7;
+      --accent-cyan-bg: rgba(2, 132, 199, 0.11);
+      --accent-amber: #D97706;
+      --accent-amber-bg: rgba(217, 119, 6, 0.12);
+
+      --nav-bg: rgba(255, 255, 255, 0.92);
+      --input-bg: rgba(241, 245, 249, 0.94);
+      --sheet-bg: #FFFFFF;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--studio-bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+      transition: background 0.35s ease;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       2. STUDIO CONTROL BAR (OUTSIDE PHONE)
+       ========================================================================== */
+    .studio-bar {
+      background: var(--studio-panel);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--studio-border);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .seg-btn {
+      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--accent-purple);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px var(--accent-purple-glow);
+    }
+
+    /* ==========================================================================
+       3. PHYSICALLY ACCURATE FLAGSHIP SMARTPHONE CHASSIS & AUTO-FIT STAGE
+       ========================================================================== */
+    .simulator-stage {
+      flex: 1;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 12px 16px 12px;
+      overflow: hidden;
+    }
+
+    .device-scale-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: scale(var(--dev-scale));
+      transform-origin: center top;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .phone-chassis {
+      position: relative;
+      width: calc(var(--dev-width) + (var(--bezel-pad) * 2));
+      height: calc(var(--dev-height) + (var(--bezel-pad) * 2));
+      border-radius: var(--dev-radius);
+      padding: var(--bezel-pad);
+      background: #0C0E16;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+      display: flex;
+      flex-direction: column;
+      user-select: none;
+    }
+
+    /* iPhone 17 & iPhone 17 Pro Max Titanium Chassis */
+    html[data-device="iphone17"] .phone-chassis,
+    html[data-device="iphone17promax"] .phone-chassis {
+      background: linear-gradient(145deg, #43495E 0%, #1A1D28 28%, #0E1018 72%, #32374A 100%);
+      box-shadow:
+        0 0 0 1.5px rgba(255, 255, 255, 0.18),
+        0 40px 100px -15px rgba(0, 0, 0, 0.78),
+        0 0 70px rgba(124, 58, 237, 0.18);
+    }
+
+    /* Galaxy S25 Ultra / Android Flagship Architectural Squircle Chassis */
+    html[data-device="android_ultra"] .phone-chassis {
+      background: linear-gradient(145deg, #323746 0%, #141720 48%, #262B38 100%);
+      box-shadow:
+        0 0 0 1.5px rgba(255, 255, 255, 0.15),
+        0 40px 100px -15px rgba(0, 0, 0, 0.78),
+        0 0 70px rgba(52, 211, 153, 0.14);
+    }
+
+    /* Side hardware buttons */
+    .hw-btn-left-1, .hw-btn-left-2, .hw-btn-left-3, .hw-btn-right {
+      position: absolute;
+      background: #2C3142;
+      z-index: 5;
+    }
+    .hw-btn-left-1 { left: -3.5px; top: 138px; width: 3.5px; height: 30px; border-radius: 3px 0 0 3px; }
+    .hw-btn-left-2 { left: -3.5px; top: 186px; width: 3.5px; height: 58px; border-radius: 3px 0 0 3px; }
+    .hw-btn-left-3 { left: -3.5px; top: 256px; width: 3.5px; height: 58px; border-radius: 3px 0 0 3px; }
+    .hw-btn-right  { right: -3.5px; top: 205px; width: 3.5px; height: 84px; border-radius: 0 3px 3px 0; }
+
+    html[data-device="android_ultra"] .hw-btn-left-1,
+    html[data-device="android_ultra"] .hw-btn-left-2,
+    html[data-device="android_ultra"] .hw-btn-left-3 {
+      display: none; /* Galaxy S25 Ultra places volume & power cleanly on the right edge */
+    }
+    html[data-device="android_ultra"] .hw-btn-right {
+      top: 170px;
+      height: 110px;
+    }
+
+    .phone-screen {
+      position: relative;
+      width: var(--dev-width);
+      height: var(--dev-height);
+      border-radius: var(--screen-radius);
+      background: var(--app-bg);
+      color: var(--text-primary);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Ambient Glowing Orbs inside App Screen */
+    .ambient-orb-1 {
+      position: absolute;
+      top: -60px;
+      right: -50px;
+      width: 260px;
+      height: 260px;
+      background: radial-gradient(circle, var(--app-ambient-1) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .ambient-orb-2 {
+      position: absolute;
+      bottom: 110px;
+      left: -70px;
+      width: 280px;
+      height: 280px;
+      background: radial-gradient(circle, var(--app-ambient-2) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Status Bar & Camera Cutouts */
+    .status-bar {
+      position: relative;
+      z-index: 30;
+      height: var(--safe-top);
+      padding: 12px 24px 4px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      flex-shrink: 0;
+    }
+
+    .dynamic-island {
+      position: absolute;
+      top: 11px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 114px;
+      height: 30px;
+      background: #000000;
+      border-radius: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 11px;
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09);
+    }
+    .dynamic-island::after {
+      content: '';
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #2C3E6B, #090D1A 70%);
+    }
+
+    .punch-hole {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 15px;
+      height: 15px;
+      background: #000000;
+      border-radius: 50%;
+      box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.14);
+    }
+
+    /* Scrollable App Viewport */
+    .app-scroll {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 6px 18px 24px 18px;
+      scroll-behavior: smooth;
+    }
+    .app-scroll::-webkit-scrollbar {
+      width: 3px;
+    }
+    .app-scroll::-webkit-scrollbar-thumb {
+      background: rgba(124, 58, 237, 0.35);
+      border-radius: 99px;
+    }
+/* ... existing code ... -->
+    /* Platform Home Indicator (iOS 34px safe area vs Android 24px gesture area) */
+    .system-nav-area {
+      height: var(--safe-bottom);
+      background: var(--nav-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    html[data-device="iphone17"] .system-indicator,
+    html[data-device="iphone17promax"] .system-indicator {
+      width: 136px;
+      height: 4.5px;
+      border-radius: 99px;
+      background: var(--text-primary);
+      opacity: 0.38;
+    }
+    html[data-device="android_ultra"] .system-indicator {
+      width: 104px;
+      height: 3.5px;
+      border-radius: 99px;
+      background: var(--text-primary);
+      opacity: 0.45;
+    }
+
+    /* Splash pulse animation */
+    @keyframes logoFloat {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-6px) scale(1.03); }
+    }
+    .logo-float {
+      animation: logoFloat 3s ease-in-out infinite;
+    }
+/* ... existing code ... -->
+  <!-- ========================================================================
+       DESKTOP STUDIO CONTROL BAR (OUTSIDE SMARTPHONE)
+       ======================================================================== -->
+  <header class="studio-bar w-full max-w-6xl rounded-2xl px-3.5 py-2.5 mt-2 mb-1 flex flex-wrap items-center justify-between gap-2 z-40">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#34D399] flex items-center justify-center text-white font-extrabold text-sm shadow-md">
+        x
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-sm tracking-tight">xpend</span>
+          <span id="device-spec-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+            iPhone 17 • 402 × 874 px
+          </span>
+        </div>
+        <p class="text-[11px] opacity-70 hidden md:block">Money follows my friend. • High-Fidelity Cross-Platform Simulator</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Flagship Device Selector -->
+      <div class="flex items-center bg-black/25 p-1 rounded-xl border border-white/10" title="Switch Simulated Hardware Device">
+        <button id="btn-dev-iphone17" onclick="App.setDevice('iphone17')" class="seg-btn active px-2.5 py-1 rounded-lg text-[11px] font-semibold">
+           iPhone 17
+        </button>
+        <button id="btn-dev-iphone17promax" onclick="App.setDevice('iphone17promax')" class="seg-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold opacity-85">
+           17 Pro Max
+        </button>
+        <button id="btn-dev-android_ultra" onclick="App.setDevice('android_ultra')" class="seg-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold opacity-85">
+          🤖 S25 Ultra
+        </button>
+      </div>
+
+      <!-- Journey Entry Scenario Switcher -->
+      <div class="flex items-center bg-black/25 p-1 rounded-xl border border-white/10" title="Select User Entry Scenario">
+        <button id="btn-journey-first" onclick="App.startJourney('first_time')" class="seg-btn active px-2.5 py-1 rounded-lg text-[11px] font-semibold">
+          🆕 First-Time
+        </button>
+        <button id="btn-journey-returning" onclick="App.startJourney('returning')" class="seg-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold opacity-85">
+          🔄 Returning
+        </button>
+      </div>
+
+      <!-- Theme Switcher: Dark vs Light -->
+      <div class="flex items-center bg-black/25 p-1 rounded-xl border border-white/10" title="Switch App Theme">
+        <button id="btn-theme-dark" onclick="App.setTheme('dark')" class="seg-btn active px-2 py-1 rounded-lg text-[11px] font-semibold">
+          🌙 Dark
+        </button>
+        <button id="btn-theme-light" onclick="App.setTheme('light')" class="seg-btn px-2 py-1 rounded-lg text-[11px] font-semibold opacity-85">
+          ☀️ Light
+        </button>
+      </div>
+
+      <!-- Currency Preview Switch -->
+      <div class="flex items-center bg-black/25 p-1 rounded-xl border border-white/10" title="Preview Currency">
+        <button id="btn-curr-PKR" onclick="App.setCurrency('PKR')" class="seg-btn active px-2 py-1 rounded-lg text-[11px] font-semibold">PKR</button>
+        <button id="btn-curr-USD" onclick="App.setCurrency('USD')" class="seg-btn px-2 py-1 rounded-lg text-[11px] font-semibold opacity-85">USD</button>
+      </div>
+
+      <!-- Quick Screen Jumper -->
+      <select id="screen-jumper" onchange="App.navigate(this.value)" aria-label="Jump to screen"
+        class="bg-black/30 border border-white/15 rounded-xl px-2.5 py-1.5 text-[11px] font-medium outline-none cursor-pointer max-w-[175px]">
+        <optgroup label="First-Time User Journey (Splash → Home)">
+          <option value="splash" selected>00. Splash Screen</option>
+          <option value="welcome">01. Welcome Screen</option>
+          <option value="intro-slides">02. Intro Slides (1–3)</option>
+          <option value="auth">03. Simulated Auth (Login/SignUp)</option>
+          <option value="auth-verify">04. Email OTP Verification</option>
+          <option value="ob-1">05. Stage 1: Personal Profile</option>
+          <option value="ob-2">06. Stage 2: Country & Currency</option>
+          <option value="ob-3">07. Stage 3: Occupation</option>
+          <option value="ob-4">08. Stage 4: Income Sources</option>
+          <option value="ob-5">09. Stage 5: Conditional Income</option>
+          <option value="ob-6">10. Stage 6: Expense Estimates</option>
+          <option value="ob-7">11. Stage 7: Financial Accounts</option>
+          <option value="ob-8">12. Stage 8: Opening Balances</option>
+          <option value="ob-9">13. Stage 9: Financial Goals</option>
+          <option value="ob-10">14. Stage 10: Assets</option>
+          <option value="ob-11">15. Stage 11: Liabilities & Debts</option>
+          <option value="ob-12">16. Stage 12: Savings & Investments</option>
+          <option value="ob-13">17. Stage 13: Recurring Bills</option>
+          <option value="ob-14">18. Stage 14: Kamaiti Info</option>
+          <option value="ob-15">19. Stage 15: Entry Preferences</option>
+          <option value="ob-16">20. Stage 16: Privacy & Alerts</option>
+          <option value="ob-17">21. Stage 17: Profile Review</option>
+          <option value="ob-18">22. Stage 18: Final Confirmation</option>
+          <option value="ob-19">23. Stage 19: Initial Snapshot</option>
+          <option value="ob-20">24. Stage 20: Completion</option>
+        </optgroup>
+        <optgroup label="Main Application Screens">
+          <option value="home">🏠 Home Dashboard</option>
+          <option value="transactions">📋 Transactions & Ledger</option>
+          <option value="budget">🎯 Budget, Goals & Kamaiti</option>
+          <option value="analytics">📊 Insights & Analytics</option>
+          <option value="accounts">🏦 Accounts, Assets & Debt</option>
+          <option value="ai-chat">✨ AI Chat Assistant</option>
+          <option value="notifications">🔔 Notifications Center</option>
+          <option value="profile">👤 Profile & Settings</option>
+        </optgroup>
+      </select>
+
+      <button onclick="App.loadRichSampleData()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 transition" title="Populate full sample ledger & jump to Dashboard">
+        ⚡ Sample Data
+      </button>
+
+      <button onclick="App.resetDemo()" class="px-2.5 py-1.5 rounded-xl text-[11px] font-semibold bg-white/10 hover:bg-white/20 border border-white/10 transition" title="Restart First-Time Journey from Splash">
+        ↻ Restart
+      </button>
+    </div>
+  </header>
+
+  <!-- ========================================================================
+       CENTERED SMARTPHONE HARDWARE SIMULATOR STAGE
+       ======================================================================== -->
+  <main class="simulator-stage" id="simulator-stage">
+    <div class="device-scale-wrapper" id="device-scale-wrapper">
+      <div class="phone-chassis" id="phone-chassis">
+        <!-- Physical Side Hardware Buttons -->
+        <div class="hw-btn-left-1"></div>
+        <div class="hw-btn-left-2"></div>
+        <div class="hw-btn-left-3"></div>
+        <div class="hw-btn-right"></div>
+
+        <div class="phone-screen" id="phone-screen">
+          <!-- Ambient Glassmorphism Glows -->
+          <div class="ambient-orb-1"></div>
+          <div class="ambient-orb-2"></div>
+
+          <!-- OS Status Bar (Adapts dynamically per device) -->
+          <div class="status-bar" id="os-status-bar"></div>
+
+          <!-- Active Screen Container -->
+          <div class="app-scroll" id="app-viewport"></div>
+
+          <!-- Bottom Tab Bar (Hidden during Splash/Auth/Onboarding) -->
+          <nav class="bottom-nav hidden" id="app-bottom-nav"></nav>
+
+          <!-- Platform Home Indicator -->
+          <div class="system-nav-area">
+            <div class="system-indicator"></div>
+          </div>
+
+          <!-- Dynamic Modal / Bottom Sheet Host -->
+          <div id="modal-root"></div>
+
+          <!-- Toast Feedback Banner -->
+          <div id="toast-root" class="pointer-events-none absolute top-16 left-4 right-4 z-50 flex flex-col items-center gap-2"></div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    /* ==========================================================================
+       MODULE 0: HARDWARE DEVICE PROFILES (EXACT PHYSICAL & LOGICAL SPECS)
+       ========================================================================== */
+    const DEVICE_PROFILES = {
+      iphone17: {
+        id: 'iphone17',
+        name: 'iPhone 17',
+        os: 'ios',
+        displaySize: '6.3"',
+        width: 402,
+        height: 874,
+        devRadius: 56,
+        screenRadius: 46,
+        bezel: 11,
+        safeTop: 54,
+        safeBottom: 24,
+        specText: 'iPhone 17 • 6.3" (402 × 874 px)'
+      },
+      iphone17promax: {
+        id: 'iphone17promax',
+        name: 'iPhone 17 Pro Max',
+        os: 'ios',
+        displaySize: '6.9"',
+        width: 440,
+        height: 956,
+        devRadius: 60,
+        screenRadius: 50,
+        bezel: 11,
+        safeTop: 58,
+        safeBottom: 26,
+        specText: 'iPhone 17 Pro Max • 6.9" (440 × 956 px)'
+      },
+      android_ultra: {
+        id: 'android_ultra',
+        name: 'Galaxy S25 Ultra',
+        os: 'android',
+        displaySize: '6.9"',
+        width: 412,
+        height: 915,
+        devRadius: 34,
+        screenRadius: 26,
+        bezel: 9,
+        safeTop: 44,
+        safeBottom: 20,
+        specText: 'Galaxy S25 Ultra • 6.9" (412 × 915 px)'
+      }
+    };
+
+    /* ==========================================================================
+       MODULE 1: SAMPLE DATA & DETERMINISTIC STATE ENGINE (AppState)
+       ========================================================================== */
+    const INITIAL_STATE = {
+      device: sessionStorage.getItem('xpend_device') || 'iphone17',
+      theme: sessionStorage.getItem('xpend_theme') || 'dark',
+      journeyMode: 'first_time', // 'first_time' | 'returning'
+      currency: 'PKR',
+      fxRateUsdToPkr: 100,
+      currentScreen: 'splash', // Default starts at Splash Screen for First-Time User!
+      introSlideIndex: 0,
+      authMode: 'signup', // 'signup' | 'login' | 'forgot'
+      authShowPassword: false,
+      authError: '',
+      authForgotSent: false,
+      authEmail: 'hamza.tariq@xpend.pk',
+      authPassword: '••••••••••••',
+      authOtp: ['4', '8', '2', '9', '1', '0'],
+
+      budgetSubTab: 'allocation',
+      txFilter: 'ALL',
+      txSearch: '',
+      highlightedCategory: null,
+      maskBalances: false,
+
+      user: {
+        name: 'Hamza Tariq',
+        dob: '1996-08-14',
+        country: 'Pakistan',
+        timezone: 'Asia/Karachi',
+        language: 'English (Pakistan)',
+        occupation: 'Salaried',
+        stage: 'SECURITY',
+        onboardingConfirmed: false,
+        aiConsent: true
+      },
+
+      // Complete 20-stage onboarding state persisted across Back/Continue/Skip
+      onboarding: {
+        selectedIncomes: ['Salary', 'Freelancing'],
+        incomeDetails: {
+          Salary: { employer: 'Systems Ltd', amount: 520000, frequency: 'Monthly', day: '1st' },
+          Freelancing: { platform: 'Upwork / Direct', amount: 245000, currency: 'PKR', regularity: 'Irregular' },
+          'Business Draw': { businessName: '', amount: 150000, frequency: 'Monthly' },
+          Rental: { property: 'DHA Phase 6 Flat', amount: 85000, frequency: 'Monthly' },
+          'Investments/Dividends': { instrument: 'Meezan Funds / PSX', amount: 25000, frequency: 'Quarterly' },
+          'Commission/Part-time': { source: 'Advisory', amount: 40000, frequency: 'Monthly' },
+          'Family Support': { source: 'Family', amount: 20000, frequency: 'Monthly' }
+        },
+        expenseEstimates: {
+          Housing: 99050,
+          Food: 70750,
+          Transport: 42450,
+          Shopping: 28300,
+          Entertainment: 22650,
+          Other: 19800
+        },
+        selectedAccounts: [
+          { id: 'acc_hbl', name: 'HBL Current', type: 'BANK', enabled: true, openingBalance: 285000, color: '#34D399', last4: '4821' },
+          { id: 'acc_sada', name: 'SadaPay Wallet', type: 'WALLET', enabled: true, openingBalance: 132000, color: '#7C3AED', last4: '9012' },
+          { id: 'acc_cash', name: 'Cash Wallet', type: 'CASH', enabled: true, openingBalance: 65000, color: '#38BDF8', last4: 'CASH' },
+          { id: 'acc_meezan', name: 'Meezan Savings', type: 'SAVINGS', enabled: false, openingBalance: 0, color: '#FBBF24', last4: '7710' }
+        ],
+        goalDraft: { name: '6-Month Emergency Buffer', target: 500000, saved: 340000, deadline: 'Mar 2027', skipped: false },
+        assetDraft: { goldValue: 690000, propertyValue: 0, skipped: false },
+        liabilityDraft: { loanName: 'Meezan Car Ijarah', remaining: 310000, monthly: 28500, skipped: false },
+        savingsInvDraft: { mutualFunds: 234000, emergencyPot: 340000, skipped: false },
+        recurringDraft: { internet: 4800, electricity: 14500, skipped: false },
+        kamaitiDraft: { joined: true, monthly: 20000, members: 10, paidMonths: 5, payoutMonth: 'Feb 2027', skipped: false },
+        entryPrefs: { manual: true, aiChat: true, aiVoice: true },
+        privacyPrefs: { billReminders: true, budgetAlerts: true, aiProcessingConsent: true }
+      },
+
+      accounts: [
+        { id: 'acc_hbl', name: 'HBL Current', type: 'BANK', openingBalance: 285000, balance: 285000, color: '#34D399', last4: '4821' },
+        { id: 'acc_sada', name: 'SadaPay Wallet', type: 'WALLET', openingBalance: 132000, balance: 132000, color: '#7C3AED', last4: '9012' },
+        { id: 'acc_cash', name: 'Cash Wallet', type: 'CASH', openingBalance: 65000, balance: 65000, color: '#38BDF8', last4: 'CASH' }
+      ],
+
+      monthlyGoal: {
+        title: 'Monthly Goal',
+        subtitle: 'Save Rs. 500,000 this month',
+        saved: 340000,
+        target: 500000
+      },
+
+      categories: [
+        { id: 'Housing', name: 'Housing', pct: 35, budget: 110000, darkColor: '#7C3AED', lightColor: '#5B46F6' },
+        { id: 'Food', name: 'Food', pct: 25, budget: 75000, darkColor: '#F4437A', lightColor: '#E11D5A' },
+        { id: 'Transport', name: 'Transport', pct: 15, budget: 48000, darkColor: '#3B82F6', lightColor: '#2563EB' },
+        { id: 'Shopping', name: 'Shopping', pct: 10, budget: 35000, darkColor: '#34D399', lightColor: '#0EA861' },
+        { id: 'Entertainment', name: 'Entertainment', pct: 8, budget: 25000, darkColor: '#FBBF24', lightColor: '#D97706' },
+        { id: 'Other', name: 'Other', pct: 7, budget: 22000, darkColor: '#64748B', lightColor: '#475569' }
+      ],
+
+      transactions: [
+        { id: 'tx_101', type: 'INCOME', category: 'Salary', title: 'Monthly Tech Salary', payee: 'Systems Ltd', accountId: 'acc_hbl', amount: 520000, date: '2026-12-01', time: '09:30 AM', status: 'POSTED', source: 'MANUAL', notes: 'December net payroll transfer' },
+        { id: 'tx_102', type: 'INCOME', category: 'Freelancing', title: 'QA Audit Advisory', payee: 'Upwork Escrow', accountId: 'acc_sada', amount: 245000, date: '2026-12-05', time: '04:15 PM', status: 'POSTED', source: 'MANUAL', notes: 'International milestone payout' },
+        { id: 'tx_103', type: 'EXPENSE', category: 'Housing', title: 'Apartment Rent & Maintenance', payee: 'DHA Phase 6 Landlord', accountId: 'acc_hbl', amount: 99050, date: '2026-12-03', time: '11:00 AM', status: 'POSTED', source: 'MANUAL', notes: 'Monthly residential rent' },
+        { id: 'tx_104', type: 'EXPENSE', category: 'Food', title: 'Groceries & Dining Out', payee: 'Al-Fatah & Cafes', accountId: 'acc_sada', amount: 70750, date: '2026-12-07', time: '08:40 PM', status: 'POSTED', source: 'AI_CHAT', notes: 'Weekly family groceries & dinner' },
+        { id: 'tx_105', type: 'EXPENSE', category: 'Transport', title: 'PSO Hi-Octane & Careem', payee: 'PSO Fuel Station', accountId: 'acc_cash', amount: 42450, date: '2026-12-09', time: '06:20 PM', status: 'POSTED', source: 'AI_VOICE', notes: 'Fuel refill + daily commute' },
+        { id: 'tx_106', type: 'EXPENSE', category: 'Shopping', title: 'Winter Apparel & Essentials', payee: 'Packages Mall', accountId: 'acc_sada', amount: 28300, date: '2026-12-10', time: '07:10 PM', status: 'POSTED', source: 'MANUAL', notes: 'Seasonal clothing' },
+        { id: 'tx_107', type: 'EXPENSE', category: 'Entertainment', title: 'Cinema, Streaming & Coffee', payee: 'Cue Cinemas', accountId: 'acc_sada', amount: 22650, date: '2026-12-11', time: '09:50 PM', status: 'POSTED', source: 'MANUAL', notes: 'Weekend outing' },
+        { id: 'tx_108', type: 'EXPENSE', category: 'Other', title: 'Pharmacy & Misc Utilities', payee: 'Servaid Pharmacy', accountId: 'acc_cash', amount: 19800, date: '2026-12-12', time: '10:15 AM', status: 'POSTED', source: 'MANUAL', notes: 'Health & household items' },
+        { id: 'tx_109', type: 'TRANSFER', category: 'Own Transfer', title: 'HBL → SadaPay Top-Up', payee: 'Own Account Transfer', accountId: 'acc_hbl', toAccountId: 'acc_sada', amount: 50000, date: '2026-12-04', time: '02:00 PM', status: 'POSTED', source: 'MANUAL', notes: 'Excluded from income/expense totals' },
+        { id: 'tx_110', type: 'INVESTMENT', category: 'Gold / Savings', title: '1 Tola Gold Bar Reserve', payee: 'ARY Sahulat', accountId: 'acc_hbl', amount: 234000, date: '2026-12-06', time: '01:30 PM', status: 'POSTED', source: 'MANUAL', notes: 'Asset exchange (not consumption)' }
+      ],
+
+      goals: [
+        { id: 'g1', name: '6-Month Emergency Buffer', saved: 340000, target: 500000, deadline: 'Mar 2027', priority: 'High', icon: '🛡️' },
+        { id: 'g2', name: 'Northern Areas Family Trip', saved: 85000, target: 150000, deadline: 'Jun 2027', priority: 'Medium', icon: '🏔️' },
+        { id: 'g3', name: 'Solar Inverter Upgrade', saved: 120000, target: 320000, deadline: 'Aug 2027', priority: 'Medium', icon: '☀️' }
+      ],
+
+      assets: [
+        { id: 'a1', name: 'Liquid Cash & Bank Balances', value: 482000, type: 'Cash', valuationDate: '12 Dec 2026' },
+        { id: 'a2', name: '24K Gold Savings (2.5 Tola)', value: 690000, type: 'Gold', valuationDate: '12 Dec 2026' },
+        { id: 'a3', name: 'Kamaiti Receivable (5/10 Paid)', value: 100000, type: 'Receivable', valuationDate: '12 Dec 2026' },
+        { id: 'a4', name: 'Lent to Bilal (Friend)', value: 25000, type: 'Receivable', valuationDate: '01 Dec 2026' }
+      ],
+
+      liabilities: [
+        { id: 'l1', name: 'Meezan Car Ijarah (Principal)', remaining: 310000, monthlyInstallment: 28500, profitPart: 3500, dueDate: '20 Dec 2026' },
+        { id: 'l2', name: 'HBL Credit Card Statement', remaining: 42000, monthlyInstallment: 42000, profitPart: 0, dueDate: '18 Dec 2026' }
+      ],
+
+      recurring: [
+        { id: 'r1', name: 'StormFiber Internet 50Mbps', amount: 4800, due: '15 Dec', account: 'SadaPay Wallet', auto: true },
+        { id: 'r2', name: 'LESCO Electricity Bill (Est.)', amount: 14500, due: '19 Dec', account: 'HBL Current', auto: false },
+        { id: 'r3', name: 'Meezan Car Installment', amount: 28500, due: '20 Dec', account: 'HBL Current', auto: true }
+      ],
+
+      kamaiti: {
+        name: 'Office Colleagues Committee',
+        monthlyContribution: 20000,
+        totalMembers: 10,
+        totalPool: 200000,
+        paidMonths: 5,
+        payoutMonth: 'Month 7 (Feb 2027)',
+        payoutReceived: false,
+        accountingNote: 'Pre-payout contributions are tracked as a Receivable Asset (PKR 100,000), not an expense.'
+      },
+
+      notifications: [
+        { id: 'n1', title: 'Upcoming Bill: StormFiber', body: 'Rs. 4,800 due on 15 Dec. Your SadaPay wallet covers 100%.', time: '2h ago', unread: true, type: 'BILL' },
+        { id: 'n2', title: 'Surplus Diagnosis Ready', body: 'You have Rs. 154,000 safe unallocated surplus after commitments.', time: '1d ago', unread: true, type: 'INSIGHT' },
+        { id: 'n3', title: 'Kamaiti Installment Verified', body: 'Month 5 of 10 (Rs. 20,000) recorded as Kamaiti Receivable.', time: '3d ago', unread: false, type: 'KAMAITI' }
+      ],
+
+      chatMessages: [
+        {
+          sender: 'ai',
+          text: 'Assalam-o-Alaikum! 👋 I am your xpend AI assistant. Tell me what you spent, earned, or transferred—in English or Roman Urdu—and I will prepare a draft for your confirmation.'
+        }
+      ],
+      pendingDraft: null
+    };
+
+    let state = JSON.parse(JSON.stringify(INITIAL_STATE));
+    let splashTimer = null;
+// ... existing code ... -->
+    /* ==========================================================================
+       MODULE 3: REUSABLE UI COMPONENTS & CHARTS
+       ========================================================================== */
+    const Components = {
+      renderStatusBar() {
+        const dev = DEVICE_PROFILES[state.device] || DEVICE_PROFILES.iphone17;
+        const isIos = dev.os === 'ios';
+        const bar = document.getElementById('os-status-bar');
+        if (isIos) {
+          bar.innerHTML = `
+            <span>9:41</span>
+            <div class="dynamic-island"></div>
+            <div class="flex items-center gap-1.5">
+              <svg width="15" height="10" viewBox="0 0 15 10" fill="currentColor"><rect x="0" y="6" width="2.5" height="4" rx="0.8"/><rect x="4" y="4" width="2.5" height="6" rx="0.8"/><rect x="8" y="2" width="2.5" height="8" rx="0.8"/><rect x="12" y="0" width="2.5" height="10" rx="0.8"/></svg>
+              <svg width="14" height="10" viewBox="0 0 16 12" fill="currentColor"><path d="M8 9.5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm-3.6-2.1a5.2 5.2 0 017.2 0l1.2-1.3a7 7 0 00-9.6 0l1.2 1.3zm-2.8-2.8a9.2 9.2 0 0112.8 0l1.2-1.3a11 11 0 00-15.2 0l1.2 1.3z"/></svg>
+              <div class="w-5 h-2.5 rounded-[3px] border border-current p-[1.5px] flex items-center"><div class="w-full h-full bg-current rounded-[1px]"></div></div>
+            </div>
+          `;
+        } else {
+          bar.innerHTML = `
+            <span class="text-xs font-semibold">12:54</span>
+            <div class="punch-hole"></div>
+            <div class="flex items-center gap-1.5 text-[11px]">
+              <span>5G</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M2 22h20V2z"/></svg>
+              <svg width="11" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M16 4h-2V2h-4v2H8C6.9 4 6 4.9 6 6v14c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2z"/></svg>
+            </div>
+          `;
+        }
+      },
+
+      renderBottomNav() {
+        const nav = document.getElementById('app-bottom-nav');
+        const mainTabs = ['home', 'transactions', 'budget', 'analytics', 'accounts', 'ai-chat', 'notifications', 'profile'];
+        if (!mainTabs.includes(state.currentScreen)) {
+          nav.classList.add('hidden');
+          return;
+        }
+        nav.classList.remove('hidden');
+
+        const items = [
+          { id: 'home', label: 'Home', icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M11.47 3.84a.75.75 0 011.06 0l8.69 8.69a.75.75 0 101.06-1.06l-8.689-8.69a2.25 2.25 0 00-3.182 0l-8.69 8.69a.75.75 0 001.061 1.06l8.69-8.69z"/><path d="M12 5.432l8.159 8.159c.03.03.06.058.091.086v6.198c0 1.035-.84 1.875-1.875 1.875H15a.75.75 0 01-.75-.75v-4.5a.75.75 0 00-.75-.75h-3a.75.75 0 00-.75.75V21a.75.75 0 01-.75.75H5.625a1.875 1.875 0 01-1.875-1.875v-6.198a2.29 2.29 0 00.091-.086L12 5.43z"/></svg>` },
+          { id: 'transactions', label: 'Transactions', icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>` },
+          { id: 'add', isFab: true },
+          { id: 'budget', label: 'Budget', icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>` },
+          { id: 'profile', label: 'Profile', icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>` }
+        ];
+
+        nav.innerHTML = `<div class="grid grid-cols-5 items-center text-center">
+          ${items.map(item => {
+            if (item.isFab) {
+              return `<div class="flex justify-center">
+                <button onclick="Modals.openQuickActions()" aria-label="Quick Actions" class="fab-plus">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" d="M12 5v14M5 12h14"/></svg>
+                </button>
+              </div>`;
+            }
+            const active = state.currentScreen === item.id;
+            const colorStyle = active ? 'color: var(--accent-purple);' : 'color: var(--text-secondary);';
+            return `<button onclick="App.navigate('${item.id}')" class="flex flex-col items-center justify-center py-1 gap-0.5 transition" style="${colorStyle}">
+              ${item.icon}
+              <span class="text-[10px] font-semibold">${item.label}</span>
+            </button>`;
+          }).join('')}
+        </div>`;
+      },
+// ... existing code ...
+      /* ------------------------------------------------------------------------
+         PROFILE & SETTINGS
+         ------------------------------------------------------------------------ */
+      profile() {
+        const dev = DEVICE_PROFILES[state.device];
+        return `
+          <div class="screen-enter space-y-3 pb-4">
+            <div class="glass-card p-4 flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#7C3AED] to-[#34D399] flex items-center justify-center text-white font-extrabold text-lg">
+                ${(state.user.name || 'HT').split(' ').map(s => s[0]).join('').slice(0,2).toUpperCase()}
+              </div>
+              <div class="flex-1 min-w-0">
+                <h1 class="text-base font-extrabold truncate">${state.user.name}</h1>
+                <p class="text-[11px]" style="color: var(--text-secondary);">${state.user.occupation} • ${state.user.country}</p>
+                <span class="inline-block mt-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">
+                  Stage: ${state.user.stage} • ${state.user.timezone}
+                </span>
+              </div>
+            </div>
+
+            <!-- Theme & Device Controls inside App -->
+            <div class="glass-card p-3.5 space-y-3">
+              <p class="text-xs font-bold">Appearance & Hardware Simulator</p>
+              <div class="flex items-center justify-between text-xs">
+                <span>Color Theme</span>
+                <div class="flex gap-1.5">
+                  <button onclick="App.setTheme('dark')" class="px-2.5 py-1 rounded-lg font-bold ${state.theme === 'dark' ? 'bg-[#7C3AED] text-white' : 'glass-card'}">Dark</button>
+                  <button onclick="App.setTheme('light')" class="px-2.5 py-1 rounded-lg font-bold ${state.theme === 'light' ? 'bg-[#5B46F6] text-white' : 'glass-card'}">Light</button>
+                </div>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span>Active Device</span>
+                <span class="text-[11px] font-bold" style="color: var(--accent-mint);">${dev.name} (${dev.width}×${dev.height})</span>
+              </div>
+              <div class="flex items-center justify-between text-xs">
+                <span>Display Currency</span>
+                <div class="flex gap-1.5">
+                  <button onclick="App.setCurrency('PKR')" class="px-2.5 py-1 rounded-lg font-bold ${state.currency === 'PKR' ? 'bg-[#7C3AED] text-white' : 'glass-card'}">PKR (Rs.)</button>
+                  <button onclick="App.setCurrency('USD')" class="px-2.5 py-1 rounded-lg font-bold ${state.currency === 'USD' ? 'bg-[#7C3AED] text-white' : 'glass-card'}">USD ($)</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Privacy, Security & Onboarding Replay -->
+            <div class="glass-card p-3.5 space-y-2.5 text-xs">
+              <p class="font-bold">Security, Privacy & Onboarding</p>
+              <div class="p-2.5 rounded-xl text-[11px]" style="background: var(--glass-bg-subtle); color: var(--text-secondary);">
+                🔒 <strong>Zero Credential Policy:</strong> xpend never stores bank passwords, ATM PINs, or CVVs. Voice audio is processed ephemerally and discarded immediately.
+              </div>
+              <button onclick="App.startJourney('first_time')" class="w-full py-2.5 rounded-xl font-bold cta-gradient-btn">
+                🧭 Replay Complete First-Time Onboarding
+              </button>
+            </div>
+          </div>
+        `;
+      },
+
+      /* ------------------------------------------------------------------------
+         COMPLETE FIRST-INSTALL & 20-STAGE ONBOARDING FLOW (SPLASH TO HOME)
+         ------------------------------------------------------------------------ */
+      splash() {
+        const isReturning = state.journeyMode === 'returning';
+        return `
+          <div class="screen-enter h-full flex flex-col items-center justify-between py-12 px-5 text-center">
+            <div class="text-[10px] font-bold px-3 py-1 rounded-full glass-card opacity-85">
+              ${isReturning ? '🔄 Returning User Session Check' : '🆕 First-Time Install Experience'}
+            </div>
+
+            <div class="space-y-5 my-auto">
+              <div class="logo-float w-24 h-24 mx-auto rounded-[28px] bg-gradient-to-br from-[#7C3AED] via-[#6366F1] to-[#34D399] flex items-center justify-center text-white text-5xl font-extrabold shadow-2xl ring-4 ring-white/10">
+                x
+              </div>
+              <div>
+                <h1 class="text-4xl font-extrabold tracking-tight">xpend</h1>
+                <p class="text-sm font-semibold mt-1.5" style="color: var(--accent-mint);">Money follows my friend.</p>
+              </div>
+              <p class="text-xs max-w-[260px] mx-auto leading-relaxed" style="color: var(--text-secondary);">
+                ${isReturning
+                  ? `Verifying encrypted session for ${state.user.name}...`
+                  : 'Decide where your money should go—not merely record where it went.'}
+              </p>
+
+              <!-- Animated Progress Bar -->
+              <div class="w-48 mx-auto h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div class="h-full rounded-full bg-gradient-to-r from-[#7C3AED] to-[#34D399] transition-all duration-1000" style="width: 100%;"></div>
+              </div>
+            </div>
+
+            <div class="w-full space-y-2.5">
+              <button onclick="App.advanceFromSplash()" class="w-full py-3.5 rounded-2xl font-bold text-sm cta-gradient-btn">
+                ${isReturning ? 'Continue to Dashboard →' : 'Continue to Welcome →'}
+              </button>
+            </div>
+          </div>
+        `;
+      },
+
+      welcome() {
+        return `
+          <div class="screen-enter h-full flex flex-col justify-between py-6 px-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold tracking-tight flex items-center gap-1.5">
+                <span class="w-5 h-5 rounded-md bg-gradient-to-br from-[#7C3AED] to-[#34D399] inline-flex items-center justify-center text-white text-[11px]">x</span>
+                xpend
+              </span>
+              <span class="text-[10px] px-2.5 py-0.5 rounded-full glass-card">Pakistan-First • Multi-Currency</span>
+            </div>
+
+            <div class="space-y-5 my-auto">
+              <div class="hero-balance-card p-5 text-center space-y-3">
+                <div class="flex justify-center">${Components.walletIllustrationSVG()}</div>
+                <h1 class="text-2xl font-extrabold leading-tight">
+                  Money follows <span style="color: var(--accent-mint);">my friend.</span>
+                </h1>
+                <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">
+                  A calm, intelligent personal financial command center. Organize accounts, allocate income realistically, track obligations, and plan with clarity.
+                </p>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-center text-[10.5px]">
+                <div class="glass-card p-2.5 rounded-2xl">
+                  <span class="text-base block mb-0.5">🛡️</span>
+                  <span class="font-bold">Zero Secrets</span>
+                </div>
+                <div class="glass-card p-2.5 rounded-2xl">
+                  <span class="text-base block mb-0.5">✨</span>
+                  <span class="font-bold">Human-in-Loop AI</span>
+                </div>
+                <div class="glass-card p-2.5 rounded-2xl">
+                  <span class="text-base block mb-0.5">⚖️</span>
+                  <span class="font-bold">True Ledger</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="space-y-2.5">
+              <button onclick="state.introSlideIndex=0; App.navigate('intro-slides')" class="w-full py-3.5 rounded-2xl font-bold text-sm cta-gradient-btn">
+                Get Started
+              </button>
+              <button onclick="state.authMode='login'; App.navigate('auth')" class="w-full py-3 rounded-2xl text-xs font-bold glass-card">
+                I already have an account • Log In
+              </button>
+            </div>
+          </div>
+        `;
+      },
+
+      'intro-slides'() {
+        const slides = [
+          {
+            badge: '01 / 03 • Clarity',
+            icon: '💎',
+            title: 'Complete Financial Management',
+            desc: 'Bring bank accounts, mobile wallets, cash, debts, Kamaiti groups, and assets together into one accurate net worth picture—without double-counting transfers.',
+            highlights: ['HBL, Meezan, SadaPay, NayaPay & Cash', 'True Net Worth & Cash Flow Separation']
+          },
+          {
+            badge: '02 / 03 • Speed + Control',
+            icon: '🎙️',
+            title: 'Smart Chat and Voice Transaction Logging',
+            desc: 'Say or type "I spent Rs. 500 on petrol today" in English or Roman Urdu. AI prepares a structured review card—and only posts after your explicit confirmation.',
+            highlights: ['Natural English & Roman Urdu Parsing', 'Mandatory User Confirmation Gate']
+          },
+          {
+            badge: '03 / 03 • Intention',
+            icon: '🧭',
+            title: 'Financial Planning and Wealth Management',
+            desc: 'Decide where your money should go before it disappears. Progressive guidance adapts to your real surplus across Stability, Security, and Growth.',
+            highlights: ['Diagnosis-Led Surplus Allocation', 'Goals, Emergency Buffer & Kamaiti Tracking']
+          }
+        ];
+        const idx = state.introSlideIndex;
+        const slide = slides[idx];
+
+        return `
+          <div class="screen-enter h-full flex flex-col justify-between py-4 px-1">
+            <div class="flex items-center justify-between">
+              <button onclick="${idx > 0 ? 'state.introSlideIndex--; App.render();' : "App.navigate('welcome')"}" class="text-xs font-bold px-2.5 py-1 rounded-full glass-card">
+                ← Back
+              </button>
+              <button onclick="state.authMode='signup'; App.navigate('auth')" class="text-xs font-bold px-3 py-1 rounded-full glass-card">
+                Skip
+              </button>
+            </div>
+
+            <div class="hero-balance-card p-5 text-center space-y-4 my-auto">
+              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/25 text-indigo-200">${slide.badge}</span>
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-[#7C3AED]/30 to-[#34D399]/20 border border-indigo-400/40 flex items-center justify-center text-3xl shadow-lg">
+                ${slide.icon}
+              </div>
+              <h2 class="text-xl font-extrabold leading-snug">${slide.title}</h2>
+              <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">${slide.desc}</p>
+              <div class="space-y-1.5 pt-1 text-left">
+                ${slide.highlights.map(h => `
+                  <div class="text-[11px] font-semibold px-3 py-2 rounded-xl flex items-center gap-2" style="background: var(--glass-bg-subtle);">
+                    <span style="color: var(--accent-mint);">✓</span><span>${h}</span>
+                  </div>
+                `).join('')}
+              </div>
+
+              <!-- Pagination Indicators -->
+              <div class="flex justify-center gap-1.5 pt-2">
+                ${[0,1,2].map(i => `<button onclick="state.introSlideIndex=${i}; App.render();" class="h-2 rounded-full transition-all ${i === idx ? 'w-7 bg-[#34D399]' : 'w-2 bg-white/25'}"></button>`).join('')}
+              </div>
+            </div>
+
+            <button onclick="if(${idx} < 2){ state.introSlideIndex++; App.render(); } else { state.authMode='signup'; App.navigate('auth'); }" class="w-full py-3.5 rounded-2xl font-bold text-sm cta-gradient-btn">
+              ${idx < 2 ? 'Continue →' : 'Create Account →'}
+            </button>
+          </div>
+        `;
+      },
+
+      auth() {
+        const mode = state.authMode;
+        return `
+          <div class="screen-enter space-y-3.5 py-2">
+            <div class="flex items-center justify-between">
+              <button onclick="App.navigate('intro-slides')" class="text-xs font-bold px-2.5 py-1 rounded-full glass-card">← Back</button>
+              <span class="text-[9.5px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">Simulated Prototype Auth</span>
+            </div>
+
+            <div class="text-center pt-1">
+              <h1 class="text-xl font-extrabold">${mode === 'signup' ? 'Create Your xpend Account' : mode === 'login' ? 'Welcome Back' : 'Recover Password'}</h1>
+              <p class="text-[11px] mt-1" style="color: var(--text-secondary);">
+                Prototype simulation — no real external credentials are created.
+              </p>
+            </div>
+
+            ${mode !== 'forgot' ? `
+              <!-- Sign Up / Log In Mode Tabs -->
+              <div class="grid grid-cols-2 gap-1 p-1 rounded-2xl glass-card">
+                <button onclick="state.authMode='signup'; state.authError=''; App.render();" class="py-2 rounded-xl text-xs font-bold ${mode === 'signup' ? 'bg-[#7C3AED] text-white' : 'opacity-75'}">Sign Up</button>
+                <button onclick="state.authMode='login'; state.authError=''; App.render();" class="py-2 rounded-xl text-xs font-bold ${mode === 'login' ? 'bg-[#7C3AED] text-white' : 'opacity-75'}">Log In</button>
+              </div>
+            ` : ''}
+
+            ${state.authError ? `
+              <div class="p-2.5 rounded-xl text-[11px] font-semibold" style="background: var(--accent-coral-bg); color: var(--accent-coral);">
+                ⚠️ ${state.authError}
+              </div>
+            ` : ''}
+
+            <div class="glass-card p-4 space-y-3">
+              <div>
+                <label class="text-[11px] font-bold block mb-1">Email Address</label>
+                <input id="auth-email-inp" type="email" value="${state.authEmail}" oninput="state.authEmail=this.value" placeholder="you@example.com" class="x-input" />
+              </div>
+
+              ${mode !== 'forgot' ? `
+                <div>
+                  <div class="flex justify-between items-center mb-1">
+                    <label class="text-[11px] font-bold">Password</label>
+                    ${mode === 'login' ? `<button type="button" onclick="state.authMode='forgot'; state.authForgotSent=false; App.render();" class="text-[10.5px] font-bold" style="color: var(--accent-purple-light);">Forgot Password?</button>` : ''}
+                  </div>
+                  <div class="relative">
+                    <input id="auth-pass-inp" type="${state.authShowPassword ? 'text' : 'password'}" value="${state.authPassword}" oninput="state.authPassword=this.value" placeholder="Minimum 8 characters" class="x-input pr-12" />
+                    <button type="button" onclick="state.authShowPassword=!state.authShowPassword; App.render();" class="absolute right-3 top-2.5 text-[11px] font-bold opacity-75">
+                      ${state.authShowPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </div>
+
+                <button onclick="App.submitAuth()" class="w-full py-3 rounded-xl font-bold text-xs cta-gradient-btn">
+                  ${mode === 'signup' ? 'Continue to Email Verification →' : 'Log In & Start Onboarding →'}
+                </button>
+
+                <div class="relative py-1 text-center">
+                  <span class="text-[10px] px-2 opacity-60">OR SIMULATED SOCIAL SIGN-IN</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="App.showToast('Simulated Google OAuth verified'); App.navigate('ob-1');" class="py-2.5 rounded-xl text-xs font-bold glass-card">G Google</button>
+                  <button onclick="App.showToast('Simulated Apple ID verified'); App.navigate('ob-1');" class="py-2.5 rounded-xl text-xs font-bold glass-card"> Apple</button>
+                </div>
+              ` : `
+                ${state.authForgotSent ? `
+                  <div class="p-3 rounded-xl text-xs space-y-1" style="background: var(--accent-mint-bg); color: var(--accent-mint);">
+                    <p class="font-bold">✓ Simulated Reset Link Sent</p>
+                    <p class="text-[11px] opacity-90">Check ${state.authEmail} for recovery instructions.</p>
+                  </div>
+                ` : ''}
+                <button onclick="state.authForgotSent=true; App.render();" class="w-full py-3 rounded-xl font-bold text-xs cta-gradient-btn">
+                  Send Recovery Link
+                </button>
+                <button onclick="state.authMode='login'; App.render();" class="w-full py-2.5 rounded-xl text-xs font-bold glass-card">
+                  ← Back to Log In
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      },
+
+      'auth-verify'() {
+        return `
+          <div class="screen-enter space-y-4 py-4">
+            <button onclick="App.navigate('auth')" class="text-xs font-bold px-2.5 py-1 rounded-full glass-card">← Back</button>
+
+            <div class="hero-balance-card p-5 text-center space-y-3">
+              <span class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300">Simulated Verification</span>
+              <div class="text-3xl">✉️</div>
+              <h1 class="text-lg font-extrabold">Verify Your Email</h1>
+              <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">
+                We sent a 6-digit prototype verification code to <strong>${state.authEmail}</strong>.
+              </p>
+
+              <div class="grid grid-cols-6 gap-1.5 pt-2">
+                ${state.authOtp.map((d, idx) => `
+                  <input maxlength="1" value="${d}" oninput="state.authOtp[${idx}]=this.value" class="x-input text-center font-extrabold text-sm px-0 py-2.5 tabular-nums" />
+                `).join('')}
+              </div>
+
+              <button onclick="App.showToast('Email verified! Starting personal onboarding...'); App.navigate('ob-1');" class="w-full py-3 rounded-xl font-bold text-xs cta-gradient-btn mt-2">
+                Verify & Begin Profile Setup →
+              </button>
+              <button onclick="App.showToast('Simulated verification code resent')" class="text-[11px] font-bold opacity-75 pt-1">
+                Resend Code
+              </button>
+            </div>
+          </div>
+        `;
+      },
+
+      onboardingShell(stepNum, title, subtitle, bodyHtml, nextScreen, prevScreen, skippable = true) {
+        const totalSteps = 20;
+        const pct = Math.round((stepNum / totalSteps) * 100);
+        return `
+          <div class="screen-enter flex flex-col justify-between min-h-full pb-3 space-y-3">
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-[11px]">
+                <button onclick="App.navigate('${prevScreen}')" class="font-bold px-2 py-0.5 rounded-lg glass-card">← Back</button>
+                <span class="font-extrabold" style="color: var(--accent-mint);">Stage ${stepNum} of ${totalSteps}</span>
+                <button onclick="App.navigate('home')" class="opacity-70 hover:opacity-100">Save & Exit</button>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-[#7C3AED] to-[#34D399] transition-all duration-300" style="width:${pct}%"></div>
+              </div>
+              <h1 class="text-[17px] font-extrabold pt-0.5 leading-snug">${title}</h1>
+              <p class="text-[11px] leading-relaxed" style="color: var(--text-secondary);">${subtitle}</p>
+            </div>
+
+            <div class="flex-1 space-y-2.5">${bodyHtml}</div>
+
+            <div class="${skippable ? 'grid grid-cols-3 gap-2' : ''} pt-2">
+              ${skippable ? `<button onclick="App.navigate('${nextScreen}')" class="py-3 rounded-xl text-xs font-bold glass-card">Skip</button>` : ''}
+              <button onclick="App.navigate('${nextScreen}')" class="${skippable ? 'col-span-2' : 'w-full'} py-3 rounded-xl text-xs font-bold cta-gradient-btn">
+                Save & Continue →
+              </button>
+            </div>
+          </div>
+        `;
+      },
+
+      // Stage 1: Personal Profile
+      'ob-1'() {
+        return this.onboardingShell(1, 'Personal Profile', 'How should xpend address you? Required basics only.', `
+          <div class="glass-card p-3.5 space-y-3">
+            <div>
+              <label class="text-[11px] font-bold">Full Name *</label>
+              <input class="x-input mt-1" value="${state.user.name}" oninput="state.user.name=this.value" placeholder="Enter your full name" />
+            </div>
+            <div>
+              <label class="text-[11px] font-bold">Date of Birth (Optional)</label>
+              <input type="date" class="x-input mt-1" value="${state.user.dob}" oninput="state.user.dob=this.value" />
+            </div>
+          </div>
+        `, 'ob-2', 'auth-verify', false);
+      },
+
+      // Stage 2: Country, Currency, Timezone & Language
+      'ob-2'() {
+        return this.onboardingShell(2, 'Country, Currency & Timezone', 'Pakistan-first defaults with multi-currency readiness.', `
+          <div class="glass-card p-3.5 space-y-2.5">
+            <div>
+              <label class="text-[11px] font-bold">Country / Jurisdiction</label>
+              <select class="x-input mt-1" onchange="state.user.country=this.value">
+                <option value="Pakistan" ${state.user.country==='Pakistan'?'selected':''}>🇵🇰 Pakistan</option>
+                <option value="UAE" ${state.user.country==='UAE'?'selected':''}>🇦🇪 United Arab Emirates</option>
+                <option value="UK" ${state.user.country==='UK'?'selected':''}>🇬🇧 United Kingdom</option>
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[11px] font-bold">Primary Currency</label>
+                <select class="x-input mt-1" onchange="App.setCurrency(this.value)">
+                  <option value="PKR" ${state.currency==='PKR'?'selected':''}>PKR (Rs.)</option>
+                  <option value="USD" ${state.currency==='USD'?'selected':''}>USD ($)</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-[11px] font-bold">Language</label>
+                <select class="x-input mt-1" onchange="state.user.language=this.value">
+                  <option>English (Pakistan)</option>
+                  <option>اردو / Roman Urdu</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="text-[11px] font-bold">Timezone (Prevents Month-End Drift)</label>
+              <input class="x-input mt-1" value="${state.user.timezone}" readonly />
+            </div>
+          </div>
+        `, 'ob-3', 'ob-1', false);
+      },
+
+      // Stage 3: Occupation
+      'ob-3'() {
+        const roles = ['Salaried', 'Freelancer', 'Business Owner', 'Student', 'Homemaker', 'Retired', 'Other'];
+        return this.onboardingShell(3, 'Occupation', 'Helps xpend understand income predictability and volatility.', `
+          <div class="grid grid-cols-2 gap-2">
+            ${roles.map(r => `
+              <button onclick="state.user.occupation='${r}'; App.render();" class="p-3 rounded-2xl text-xs font-bold text-left transition ${state.user.occupation === r ? 'bg-[#7C3AED] text-white shadow-lg' : 'glass-card'}">
+                ${state.user.occupation === r ? '✓ ' : ''}${r}
+              </button>
+            `).join('')}
+          </div>
+        `, 'ob-4', 'ob-2', true);
+      },
+
+      // Stage 4: Income Sources (Multi-select)
+      'ob-4'() {
+        const sources = ['Salary', 'Freelancing', 'Business Draw', 'Rental', 'Investments/Dividends', 'Commission/Part-time', 'Family Support'];
+        return this.onboardingShell(4, 'Income Sources', 'Select all that apply. Next step reveals tailored details for each.', `
+          <div class="flex flex-wrap gap-2">
+            ${sources.map(s => {
+              const sel = state.onboarding.selectedIncomes.includes(s);
+              return `<button onclick="App.toggleObIncome('${s}')" class="px-3.5 py-2 rounded-full text-xs font-bold transition ${sel ? 'bg-[#7C3AED] text-white shadow' : 'glass-card'}">
+                ${sel ? '✓ ' : '+ '}${s}
+              </button>`;
+            }).join('')}
+          </div>
+          <div class="p-2.5 rounded-xl text-[10.5px]" style="background: var(--glass-bg-subtle); color: var(--text-secondary);">
+            ℹ️ Selected: <strong>${state.onboarding.selectedIncomes.length}</strong> stream(s). Estimates here do NOT create fake historical transactions.
+          </div>
+        `, 'ob-5', 'ob-3', true);
+      },
+
+      // Stage 5: Conditional Income Source Details
+      'ob-5'() {
+        const selected = state.onboarding.selectedIncomes;
+        return this.onboardingShell(5, 'Income Source Details', 'Tailored fields based on your selected income streams.', `
+          <div class="space-y-2.5">
+            ${selected.length === 0 ? `<div class="glass-card p-4 text-xs">No income sources selected. You can skip or go back to add one.</div>` : ''}
+            ${selected.map(src => {
+              const d = state.onboarding.incomeDetails[src] || { amount: 0 };
+              return `
+                <div class="glass-card p-3 space-y-2 text-xs">
+                  <div class="flex justify-between items-center">
+                    <span class="font-extrabold" style="color: var(--accent-mint);">${src}</span>
+                    <span class="text-[10px] opacity-70">Profile Estimate</span>
+                  </div>
+                  ${src === 'Business Draw' ? `<p class="text-[10px] p-1.5 rounded bg-amber-400/15 text-amber-300">⚠️ Enter only personal money drawn for yourself—keep business turnover separate.</p>` : ''}
+                  <div>
+                    <label class="text-[10px] opacity-80">Expected Monthly Amount (PKR)</label>
+                    <input type="number" value="${d.amount}" oninput="state.onboarding.incomeDetails['${src}'].amount=Number(this.value)" class="x-input mt-1 tabular-nums font-bold" />
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `, 'ob-6', 'ob-4', true);
+      },
+
+      // Stage 6: Expense Categories & Estimates
+      'ob-6'() {
+        const est = state.onboarding.expenseEstimates;
+        return this.onboardingShell(6, 'Expense Categories & Estimates', 'Monthly baseline estimates to diagnose surplus safely.', `
+          <div class="glass-card p-3 space-y-2 text-xs">
+            <span class="text-[10px] px-2 py-0.5 rounded bg-amber-400/20 text-amber-300 font-bold">Labelled as Monthly Estimate</span>
+            ${Object.keys(est).map(cat => `
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold">${cat}</span>
+                <input type="number" value="${est[cat]}" oninput="state.onboarding.expenseEstimates['${cat}']=Number(this.value)" class="x-input w-32 text-right tabular-nums py-1.5" />
+              </div>
+            `).join('')}
+          </div>
+        `, 'ob-7', 'ob-5', true);
+      },
+
+      // Stage 7: Financial Accounts
+      'ob-7'() {
+        return this.onboardingShell(7, 'Financial Accounts', 'Select where you hold money today.', `
+          <div class="p-2.5 rounded-xl text-[10.5px]" style="background: var(--accent-mint-bg); color: var(--accent-mint);">
+            🛡️ xpend never asks for bank passwords, ATM PINs, or CVVs.
+          </div>
+          <div class="space-y-2">
+            ${state.onboarding.selectedAccounts.map((acc, idx) => `
+              <div onclick="state.onboarding.selectedAccounts[${idx}].enabled=!state.onboarding.selectedAccounts[${idx}].enabled; App.render();"
+                class="glass-card p-3 flex items-center justify-between cursor-pointer ${acc.enabled ? 'border-indigo-400/60' : 'opacity-60'}">
+                <div>
+                  <p class="text-xs font-bold">${acc.name}</p>
+                  <p class="text-[10px]" style="color: var(--text-secondary);">${acc.type}</p>
+                </div>
+                <span class="text-xs font-extrabold px-2.5 py-1 rounded-full ${acc.enabled ? 'bg-[#34D399]/20 text-[#34D399]' : 'bg-white/10'}">
+                  ${acc.enabled ? '✓ Active' : '+ Add'}
+                </span>
+              </div>
+            `).join('')}
+          </div>
+        `, 'ob-8', 'ob-6', false);
+      },
+
+      // Stage 8: Opening Balances
+      'ob-8'() {
+        const activeAccs = state.onboarding.selectedAccounts.filter(a => a.enabled);
+        return this.onboardingShell(8, 'Opening Balances', 'Recorded as Opening Equity as of today—never counted as new income.', `
+          <div class="space-y-2.5">
+            ${activeAccs.map(acc => `
+              <div class="glass-card p-3 space-y-1 text-xs">
+                <div class="flex justify-between">
+                  <span class="font-bold">${acc.name}</span>
+                  <span class="text-[10px] opacity-70">As of Today</span>
+                </div>
+                <input type="number" value="${acc.openingBalance}" oninput="acc.openingBalance=Number(this.value)" class="x-input tabular-nums font-extrabold" />
+              </div>
+            `).join('')}
+          </div>
+        `, 'ob-9', 'ob-7', false);
+      },
+
+      // Stage 9: Financial Goals
+      'ob-9'() {
+        const g = state.onboarding.goalDraft;
+        return this.onboardingShell(9, 'Financial Goals', 'Optional: set a primary savings or life milestone.', `
+          <div class="glass-card p-3.5 space-y-2.5 text-xs">
+            <div><label class="text-[10.5px] font-bold">Primary Goal</label><input class="x-input mt-1" value="${g.name}" oninput="g.name=this.value"/></div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[10.5px] font-bold">Target (PKR)</label><input type="number" class="x-input mt-1 tabular-nums" value="${g.target}" oninput="g.target=Number(this.value)"/></div>
+              <div><label class="text-[10.5px] font-bold">Already Saved</label><input type="number" class="x-input mt-1 tabular-nums" value="${g.saved}" oninput="g.saved=Number(this.value)"/></div>
+            </div>
+          </div>
+        `, 'ob-10', 'ob-8', true);
+      },
+
+      // Stage 10: Assets
+      'ob-10'() {
+        const a = state.onboarding.assetDraft;
+        return this.onboardingShell(10, 'Assets', 'Optional: gold, property, or receivables for Net Worth.', `
+          <div class="glass-card p-3.5 space-y-2.5 text-xs">
+            <div><label class="text-[10.5px] font-bold">Gold / Precious Metals Value (PKR)</label><input type="number" class="x-input mt-1 tabular-nums" value="${a.goldValue}" oninput="a.goldValue=Number(this.value)"/></div>
+            <div><label class="text-[10.5px] font-bold">Property / Other Assets (PKR)</label><input type="number" class="x-input mt-1 tabular-nums" value="${a.propertyValue}" oninput="a.propertyValue=Number(this.value)"/></div>
+          </div>
+        `, 'ob-11', 'ob-9', true);
+      },
+
+      // Stage 11: Liabilities and Debts
+      'ob-11'() {
+        const l = state.onboarding.liabilityDraft;
+        return this.onboardingShell(11, 'Liabilities & Debts', 'Optional: track loans, installments, or money owed.', `
+          <div class="glass-card p-3.5 space-y-2.5 text-xs">
+            <div><label class="text-[10.5px] font-bold">Loan / Financing Name</label><input class="x-input mt-1" value="${l.loanName}" oninput="l.loanName=this.value"/></div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[10.5px] font-bold">Remaining Principal</label><input type="number" class="x-input mt-1 tabular-nums" value="${l.remaining}" oninput="l.remaining=Number(this.value)"/></div>
+              <div><label class="text-[10.5px] font-bold">Monthly Due</label><input type="number" class="x-input mt-1 tabular-nums" value="${l.monthly}" oninput="l.monthly=Number(this.value)"/></div>
+            </div>
+          </div>
+        `, 'ob-12', 'ob-10', true);
+      },
+
+      // Stage 12: Savings & Investments
+      'ob-12'() {
+        const s = state.onboarding.savingsInvDraft;
+        return this.onboardingShell(12, 'Savings & Investments', 'Optional: mutual funds, stocks, or dedicated reserves.', `
+          <div class="glass-card p-3.5 space-y-2.5 text-xs">
+            <div><label class="text-[10.5px] font-bold">Mutual Funds / PSX Holdings (PKR)</label><input type="number" class="x-input mt-1 tabular-nums" value="${s.mutualFunds}" oninput="s.mutualFunds=Number(this.value)"/></div>
+            <div><label class="text-[10.5px] font-bold">Emergency Reserve Pot (PKR)</label><input type="number" class="x-input mt-1 tabular-nums" value="${s.emergencyPot}" oninput="s.emergencyPot=Number(this.value)"/></div>
+          </div>
+        `, 'ob-13', 'ob-11', true);
+      },
+
+      // Stage 13: Recurring Commitments
+      'ob-13'() {
+        const r = state.onboarding.recurringDraft;
+        return this.onboardingShell(13, 'Recurring Commitments', 'Optional: fixed monthly bills so xpend protects your surplus.', `
+          <div class="glass-card p-3.5 space-y-2.5 text-xs">
+            <div><label class="text-[10.5px] font-bold">Fiber Internet / Mobile (PKR/mo)</label><input type="number" class="x-input mt-1 tabular-nums" value="${r.internet}" oninput="r.internet=Number(this.value)"/></div>
+            <div><label class="text-[10.5px] font-bold">Electricity / Gas Est. (PKR/mo)</label><input type="number" class="x-input mt-1 tabular-nums" value="${r.electricity}" oninput="r.electricity=Number(this.value)"/></div>
+          </div>
+        `, 'ob-14', 'ob-12', true);
+      },
+
+      // Stage 14: Kamaiti Information
+      'ob-14'() {
+        const k = state.onboarding.kamaitiDraft;
+        return this.onboardingShell(14, 'Kamaiti Information', 'Optional: rotating savings committee tracked as receivable/liability.', `
+          <div class="glass-card p-3.5 space-y-2.5 text-xs">
+            <label class="flex items-center justify-between font-bold">
+              <span>Participating in a Kamaiti?</span>
+              <input type="checkbox" ${k.joined ? 'checked' : ''} onchange="k.joined=this.checked; App.render();" class="w-4 h-4 accent-[#7C3AED]" />
+            </label>
+            ${k.joined ? `
+              <div class="grid grid-cols-2 gap-2 pt-1">
+                <div><label class="text-[10px]">Monthly Contribution</label><input type="number" class="x-input mt-1 tabular-nums" value="${k.monthly}" oninput="k.monthly=Number(this.value)"/></div>
+                <div><label class="text-[10px]">Total Members</label><input type="number" class="x-input mt-1 tabular-nums" value="${k.members}" oninput="k.members=Number(this.value)"/></div>
+              </div>
+              <p class="text-[10px] text-indigo-300">Pre-payout installments build a Receivable Asset rather than an expense.</p>
+            ` : ''}
+          </div>
+        `, 'ob-15', 'ob-13', true);
+      },
+
+      // Stage 15: Entry Preferences (Manual, Chat & Voice)
+      'ob-15'() {
+        const p = state.onboarding.entryPrefs;
+        return this.onboardingShell(15, 'Entry Preferences', 'Choose how you prefer to log financial events.', `
+          <div class="glass-card p-3.5 space-y-2.5 text-xs">
+            <label class="flex items-center justify-between"><span>✍️ Manual Quick Forms</span><input type="checkbox" checked disabled class="w-4 h-4 accent-[#7C3AED]"/></label>
+            <label class="flex items-center justify-between"><span>💬 Natural Language AI Chat</span><input type="checkbox" ${p.aiChat?'checked':''} onchange="p.aiChat=this.checked" class="w-4 h-4 accent-[#7C3AED]"/></label>
+            <label class="flex items-center justify-between"><span>🎙️ Voice Transaction Logging</span><input type="checkbox" ${p.aiVoice?'checked':''} onchange="p.aiVoice=this.checked" class="w-4 h-4 accent-[#7C3AED]"/></label>
+            <p class="text-[10px] p-2 rounded-xl bg-white/5" style="color: var(--text-secondary);">
+              Microphone permission is only requested contextually when you first tap the Voice button.
+            </p>
+          </div>
+        `, 'ob-16', 'ob-14', false);
+      },
+
+      // Stage 16: Notifications & Privacy Preferences
+      'ob-16'() {
+        const pr = state.onboarding.privacyPrefs;
+        return this.onboardingShell(16, 'Notifications & Privacy', 'Control alerts and transparent AI processing consent.', `
+          <div class="glass-card p-3.5 space-y-2.5 text-xs">
+            <label class="flex items-center justify-between"><span>🔔 Upcoming Bill Reminders</span><input type="checkbox" ${pr.billReminders?'checked':''} onchange="pr.billReminders=this.checked" class="w-4 h-4 accent-[#7C3AED]"/></label>
+            <label class="flex items-center justify-between"><span>📊 Budget Threshold Alerts</span><input type="checkbox" ${pr.budgetAlerts?'checked':''} onchange="pr.budgetAlerts=this.checked" class="w-4 h-4 accent-[#7C3AED]"/></label>
+            <label class="flex items-center justify-between"><span>🤖 AI Draft Parsing Consent</span><input type="checkbox" ${pr.aiProcessingConsent?'checked':''} onchange="pr.aiProcessingConsent=this.checked" class="w-4 h-4 accent-[#7C3AED]"/></label>
+            <p class="text-[10px]" style="color: var(--text-secondary);">AI never mutates ledger balances without your explicit confirmation.</p>
+          </div>
+        `, 'ob-17', 'ob-15', false);
+      },
+
+      // Stage 17: Profile Review
+      'ob-17'() {
+        const activeAccs = state.onboarding.selectedAccounts.filter(a => a.enabled);
+        const totalOpening = activeAccs.reduce((s, a) => s + Number(a.openingBalance || 0), 0);
+        return this.onboardingShell(17, 'Profile Review', 'Review your configured baseline. Tap Edit on any section to adjust.', `
+          <div class="space-y-2 text-xs">
+            <div class="glass-card p-3 flex justify-between items-center">
+              <div><p class="font-bold">Personal & Locale</p><p class="text-[10.5px]" style="color: var(--text-secondary);">${state.user.name} • ${state.country || state.user.country} (${state.currency})</p></div>
+              <button onclick="App.navigate('ob-1')" class="text-[11px] font-bold" style="color: var(--accent-purple-light);">Edit</button>
+            </div>
+            <div class="glass-card p-3 flex justify-between items-center">
+              <div><p class="font-bold">Income Streams</p><p class="text-[10.5px]" style="color: var(--text-secondary);">${state.onboarding.selectedIncomes.join(', ') || 'Not added yet'}</p></div>
+              <button onclick="App.navigate('ob-4')" class="text-[11px] font-bold" style="color: var(--accent-purple-light);">Edit</button>
+            </div>
+            <div class="glass-card p-3 flex justify-between items-center">
+              <div><p class="font-bold">Accounts & Opening Balances</p><p class="text-[10.5px] tabular-nums" style="color: var(--accent-mint);">${activeAccs.length} accounts • ${LedgerEngine.formatMoney(totalOpening)}</p></div>
+              <button onclick="App.navigate('ob-8')" class="text-[11px] font-bold" style="color: var(--accent-purple-light);">Edit</button>
+            </div>
+            <div class="glass-card p-3 flex justify-between items-center">
+              <div><p class="font-bold">Goals, Assets & Kamaiti</p><p class="text-[10.5px]" style="color: var(--text-secondary);">${state.onboarding.goalDraft.name} • Kamaiti ${state.onboarding.kamaitiDraft.joined ? 'Active' : 'Not added yet'}</p></div>
+              <button onclick="App.navigate('ob-9')" class="text-[11px] font-bold" style="color: var(--accent-purple-light);">Edit</button>
+            </div>
+          </div>
+        `, 'ob-18', 'ob-16', false);
+      },
+
+      // Stage 18: Final Confirmation
+      'ob-18'() {
+        return this.onboardingShell(18, 'Final Confirmation', 'Confirm initialization of your deterministic personal ledger.', `
+          <div class="hero-balance-card p-4 space-y-3 text-xs">
+            <p class="font-bold text-sm">Accounting Integrity Guarantee</p>
+            <ul class="space-y-2 text-[11px]" style="color: var(--text-secondary);">
+              <li>✓ Opening balances post as <strong>Opening Equity</strong> effective today—zero false past income is manufactured.</li>
+              <li>✓ Income & expense profiles remain clearly labelled as <strong>Estimates</strong> until actual transactions are posted.</li>
+              <li>✓ You remain in full control of every ledger entry.</li>
+            </ul>
+            <label class="flex items-center gap-2 pt-2 font-bold">
+              <input type="checkbox" checked class="w-4 h-4 accent-[#34D399]" />
+              <span>I confirm and initialize my xpend ledger</span>
+            </label>
+          </div>
+        `, 'ob-19', 'ob-17', false);
+      },
+
+      // Stage 19: Initial Financial Snapshot
+      'ob-19'() {
+        const activeAccs = state.onboarding.selectedAccounts.filter(a => a.enabled);
+        const liquidCash = activeAccs.reduce((s, a) => s + Number(a.openingBalance || 0), 0);
+        const estIncome = state.onboarding.selectedIncomes.reduce((s, k) => s + Number(state.onboarding.incomeDetails[k]?.amount || 0), 0);
+        const estExpense = Object.values(state.onboarding.expenseEstimates).reduce((s, v) => s + Number(v || 0), 0);
+        const surplus = Math.max(0, estIncome - estExpense);
+        const netWorth = liquidCash + Number(state.onboarding.assetDraft.goldValue || 0) - Number(state.onboarding.liabilityDraft.remaining || 0);
+
+        return this.onboardingShell(19, 'Initial Financial Snapshot', 'Your diagnosed starting position before logging daily activity.', `
+          <div class="hero-balance-card p-4 space-y-3">
+            <div class="flex justify-between items-center">
+              <span class="text-xs" style="color: var(--text-secondary);">Starting Net Worth</span>
+              <span class="text-lg font-extrabold tabular-nums" style="color: var(--accent-mint);">${LedgerEngine.formatMoney(netWorth)}</span>
+            </div>
+            <div class="flex justify-between items-center text-xs">
+              <span style="color: var(--text-secondary);">Recorded Liquid Cash</span>
+              <span class="font-bold tabular-nums">${LedgerEngine.formatMoney(liquidCash)}</span>
+            </div>
+            <div class="flex justify-between items-center text-xs">
+              <span style="color: var(--text-secondary);">Estimated Monthly Surplus</span>
+              <span class="font-bold tabular-nums">${LedgerEngine.formatMoney(surplus)}/mo</span>
+            </div>
+            <div class="flex justify-between items-center text-xs pt-1 border-t border-white/10">
+              <span style="color: var(--text-secondary);">Diagnosed Financial Stage</span>
+              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">SECURITY</span>
+            </div>
+          </div>
+        `, 'ob-20', 'ob-18', false);
+      },
+
+      // Stage 20: Onboarding Completion -> Enter Home Dashboard
+      'ob-20'() {
+        return `
+          <div class="screen-enter h-full flex flex-col items-center justify-between py-10 px-4 text-center">
+            <div></div>
+            <div class="hero-balance-card p-6 space-y-4">
+              <div class="w-16 h-16 mx-auto rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center text-3xl">
+                🎉
+              </div>
+              <h1 class="text-2xl font-extrabold">You're All Set, ${state.user.name.split(' ')[0]}!</h1>
+              <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">
+                Your accounts, opening balances, goals, and financial baseline are initialized. Money now has clear direction.
+              </p>
+              <div class="text-[11px] font-semibold p-2.5 rounded-xl bg-white/5" style="color: var(--accent-mint);">
+                "Money follows my friend."
+              </div>
+            </div>
+            <button onclick="App.completeOnboardingAndGoHome()" class="w-full py-3.5 rounded-2xl font-bold text-sm cta-gradient-btn">
+              Open xpend Home Dashboard 🚀
+            </button>
+          </div>
+        `;
+      }
+    };
+// ... existing code ...
+    /* ==========================================================================
+       MODULE 6: APPLICATION CONTROLLER, HARDWARE SCALER & ROUTER (App)
+       ========================================================================== */
+    const App = {
+      init() {
+        this.applyDeviceThemeAndPlatform();
+        window.addEventListener('resize', () => this.fitDeviceToViewport());
+        this.render();
+        this.scheduleSplashTransition();
+      },
+
+      fitDeviceToViewport() {
+        const dev = DEVICE_PROFILES[state.device] || DEVICE_PROFILES.iphone17;
+        const headerEl = document.querySelector('header.studio-bar');
+        const headerH = headerEl ? headerEl.offsetHeight + 22 : 76;
+        const availH = window.innerHeight - headerH - 16;
+        const availW = window.innerWidth - 24;
+
+        const fullH = dev.height + (dev.bezel * 2);
+        const fullW = dev.width + (dev.bezel * 2);
+
+        const scaleH = availH / fullH;
+        const scaleW = availW / fullW;
+        const scale = Math.min(1, Math.max(0.55, Math.min(scaleH, scaleW)));
+        document.documentElement.style.setProperty('--dev-scale', scale.toFixed(4));
+      },
+
+      applyDeviceThemeAndPlatform() {
+        const dev = DEVICE_PROFILES[state.device] || DEVICE_PROFILES.iphone17;
+        document.documentElement.setAttribute('data-device', dev.id);
+        document.documentElement.setAttribute('data-platform', dev.os);
+        document.documentElement.setAttribute('data-theme', state.theme);
+
+        document.documentElement.style.setProperty('--dev-width', dev.width + 'px');
+        document.documentElement.style.setProperty('--dev-height', dev.height + 'px');
+        document.documentElement.style.setProperty('--dev-radius', dev.devRadius + 'px');
+        document.documentElement.style.setProperty('--screen-radius', dev.screenRadius + 'px');
+        document.documentElement.style.setProperty('--bezel-pad', dev.bezel + 'px');
+        document.documentElement.style.setProperty('--safe-top', dev.safeTop + 'px');
+        document.documentElement.style.setProperty('--safe-bottom', dev.safeBottom + 'px');
+
+        sessionStorage.setItem('xpend_device', dev.id);
+        sessionStorage.setItem('xpend_theme', state.theme);
+
+        const badge = document.getElementById('device-spec-badge');
+        if (badge) badge.textContent = dev.specText;
+
+        // Sync Studio Header Controls
+        ['iphone17', 'iphone17promax', 'android_ultra'].forEach(id => {
+          const btn = document.getElementById('btn-dev-' + id);
+          if (btn) btn.classList.toggle('active', state.device === id);
+        });
+        document.getElementById('btn-journey-first').classList.toggle('active', state.journeyMode === 'first_time');
+        document.getElementById('btn-journey-returning').classList.toggle('active', state.journeyMode === 'returning');
+        document.getElementById('btn-theme-dark').classList.toggle('active', state.theme === 'dark');
+        document.getElementById('btn-theme-light').classList.toggle('active', state.theme === 'light');
+        document.getElementById('btn-curr-PKR').classList.toggle('active', state.currency === 'PKR');
+        document.getElementById('btn-curr-USD').classList.toggle('active', state.currency === 'USD');
+
+        const jumper = document.getElementById('screen-jumper');
+        if (jumper && jumper.value !== state.currentScreen) {
+          jumper.value = state.currentScreen;
+        }
+        this.fitDeviceToViewport();
+      },
+
+      setDevice(deviceId) {
+        if (!DEVICE_PROFILES[deviceId]) return;
+        state.device = deviceId;
+        this.applyDeviceThemeAndPlatform();
+        this.render();
+        const dev = DEVICE_PROFILES[deviceId];
+        this.showToast(`Switched to ${dev.name} (${dev.width}×${dev.height})`);
+      },
+
+      startJourney(mode) {
+        state.journeyMode = mode;
+        this.navigate('splash');
+        this.scheduleSplashTransition();
+      },
+
+      scheduleSplashTransition() {
+        if (splashTimer) clearTimeout(splashTimer);
+        if (state.currentScreen === 'splash') {
+          splashTimer = setTimeout(() => {
+            if (state.currentScreen === 'splash') {
+              this.advanceFromSplash();
+            }
+          }, 2200);
+        }
+      },
+
+      advanceFromSplash() {
+        if (splashTimer) clearTimeout(splashTimer);
+        if (state.journeyMode === 'returning') {
+          this.showToast(`Welcome back, ${state.user.name.split(' ')[0]}!`);
+          this.navigate('home');
+        } else {
+          this.navigate('welcome');
+        }
+      },
+
+      submitAuth() {
+        if (!state.authEmail || !state.authEmail.includes('@')) {
+          state.authError = 'Please enter a valid email address.';
+          this.render();
+          return;
+        }
+        if (!state.authPassword || state.authPassword.length < 6) {
+          state.authError = 'Password must be at least 6 characters.';
+          this.render();
+          return;
+        }
+        state.authError = '';
+        if (state.authMode === 'signup') {
+          this.navigate('auth-verify');
+        } else {
+          this.showToast('Simulated login verified');
+          this.navigate('ob-1');
+        }
+      },
+
+      completeOnboardingAndGoHome() {
+        // Apply user's onboarding accounts & opening balances deterministically to live state
+        const enabledAccs = state.onboarding.selectedAccounts.filter(a => a.enabled);
+        if (enabledAccs.length > 0) {
+          state.accounts = enabledAccs.map(a => ({
+            id: a.id,
+            name: a.name,
+            type: a.type,
+            openingBalance: Number(a.openingBalance || 0),
+            balance: Number(a.openingBalance || 0),
+            color: a.color,
+            last4: a.last4
+          }));
+        }
+        state.monthlyGoal.title = state.onboarding.goalDraft.name || 'Monthly Goal';
+        state.monthlyGoal.saved = Number(state.onboarding.goalDraft.saved || 0);
+        state.monthlyGoal.target = Number(state.onboarding.goalDraft.target || 500000);
+        state.user.onboardingConfirmed = true;
+        this.navigate('home');
+        this.showToast('Dashboard initialized with your onboarding profile!');
+      },
+
+      loadRichSampleData() {
+        const keepDevice = state.device;
+        const keepTheme = state.theme;
+        const keepCurr = state.currency;
+        state = JSON.parse(JSON.stringify(INITIAL_STATE));
+        state.device = keepDevice;
+        state.theme = keepTheme;
+        state.currency = keepCurr;
+        state.journeyMode = 'returning';
+        this.navigate('home');
+        this.showToast('Loaded full sample ledger on Home Dashboard');
+      },
+
+      setTheme(theme) {
+        state.theme = theme;
+        this.applyDeviceThemeAndPlatform();
+        this.render();
+      },
+
+      setCurrency(curr) {
+        state.currency = curr;
+        this.applyDeviceThemeAndPlatform();
+        this.render();
+      },
+
+      navigate(screenId) {
+        if (!Screens[screenId]) return;
+        state.previousScreen = state.currentScreen;
+        state.currentScreen = screenId;
+        this.applyDeviceThemeAndPlatform();
+        this.render();
+        document.getElementById('app-viewport').scrollTop = 0;
+        if (screenId === 'splash') this.scheduleSplashTransition();
+      },
+// ... existing code ...
+      toggleObIncome(type) {
+        const idx = state.onboarding.selectedIncomes.indexOf(type);
+        if (idx >= 0) state.onboarding.selectedIncomes.splice(idx, 1);
+        else state.onboarding.selectedIncomes.push(type);
+        this.render();
+      },
+// ... existing code ...
+      resetDemo() {
+        const keepTheme = state.theme;
+        const keepDevice = state.device;
+        state = JSON.parse(JSON.stringify(INITIAL_STATE));
+        state.theme = keepTheme;
+        state.device = keepDevice;
+        state.journeyMode = 'first_time';
+        this.navigate('splash');
+        this.showToast('Prototype reset to First-Time Splash Screen');
+      },
+// ... existing code ...

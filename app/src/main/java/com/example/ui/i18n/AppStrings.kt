@@ -20,11 +20,13 @@ enum class AppLanguage(val code: String, val nativeName: String, val isRtl: Bool
 @Immutable
 data class AppStrings(
     val brandTitle: String,
+    val tagline: String = "Money follows my friend.",
     val tabHome: String,
     val tabLedger: String,
     val tabMonthly: String,
     val tabAnnual: String,
     val tabBudgets: String,
+    val tabProfile: String = "Profile",
     val homeListView: String,
     val homeGridView: String,
     val monthlyExpensesTitle: String,
@@ -103,12 +105,14 @@ data class AppStrings(
 )
 
 private val EnglishStrings = AppStrings(
-    brandTitle = "for Income",
+    brandTitle = "xpend",
+    tagline = "Money follows my friend.",
     tabHome = "Home",
-    tabLedger = "Ledger",
-    tabMonthly = "Monthly",
-    tabAnnual = "Annual",
-    tabBudgets = "Budgets",
+    tabLedger = "Activity",
+    tabMonthly = "Audit",
+    tabAnnual = "Yearly",
+    tabBudgets = "Planning",
+    tabProfile = "Profile",
     homeListView = "List View",
     homeGridView = "Grid View",
     monthlyExpensesTitle = "Monthly Expenses",
@@ -187,12 +191,14 @@ private val EnglishStrings = AppStrings(
 )
 
 private val UrduStrings = AppStrings(
-    brandTitle = "آمدنی و اخراجات",
+    brandTitle = "xpend",
+    tagline = "پیسہ آپ کے ساتھ چلتا ہے۔",
     tabHome = "ہوم",
-    tabLedger = "کھاتہ",
-    tabMonthly = "ماہانہ",
+    tabLedger = "سرگرمی",
+    tabMonthly = "آڈٹ",
     tabAnnual = "سالانہ",
-    tabBudgets = "بجٹ",
+    tabBudgets = "منصوبہ",
+    tabProfile = "پروفائل",
     homeListView = "فہرست",
     homeGridView = "گرڈ",
     monthlyExpensesTitle = "ماہانہ اخراجات",
@@ -271,12 +277,14 @@ private val UrduStrings = AppStrings(
 )
 
 private val ArabicStrings = AppStrings(
-    brandTitle = "للدخل والمصروفات",
+    brandTitle = "xpend",
+    tagline = "المال يتبعك بوضوح.",
     tabHome = "الرئيسية",
-    tabLedger = "السجل",
-    tabMonthly = "شهري",
+    tabLedger = "النشاط",
+    tabMonthly = "التدقيق",
     tabAnnual = "سنوي",
-    tabBudgets = "الميزانية",
+    tabBudgets = "التخطيط",
+    tabProfile = "الملف",
     homeListView = "قائمة",
     homeGridView = "شبكة",
     monthlyExpensesTitle = "مصروفات الشهر",
@@ -355,12 +363,13 @@ private val ArabicStrings = AppStrings(
 )
 
 private val SpanishStrings = AppStrings(
-    brandTitle = "para Ingresos",
+    brandTitle = "xpend",
     tabHome = "Inicio",
-    tabLedger = "Diario",
-    tabMonthly = "Mensual",
+    tabLedger = "Actividad",
+    tabMonthly = "Auditoría",
     tabAnnual = "Anual",
-    tabBudgets = "Presup.",
+    tabBudgets = "Planes",
+    tabProfile = "Perfil",
     homeListView = "Lista",
     homeGridView = "Cuadrícula",
     monthlyExpensesTitle = "Gastos del Mes",
@@ -439,12 +448,13 @@ private val SpanishStrings = AppStrings(
 )
 
 private val FrenchStrings = AppStrings(
-    brandTitle = "pour Revenus",
+    brandTitle = "xpend",
     tabHome = "Accueil",
-    tabLedger = "Journal",
-    tabMonthly = "Mensuel",
+    tabLedger = "Activité",
+    tabMonthly = "Audit",
     tabAnnual = "Annuel",
-    tabBudgets = "Budgets",
+    tabBudgets = "Plans",
+    tabProfile = "Profil",
     homeListView = "Liste",
     homeGridView = "Grille",
     monthlyExpensesTitle = "Dépenses du Mois",
@@ -523,12 +533,13 @@ private val FrenchStrings = AppStrings(
 )
 
 private val HindiStrings = AppStrings(
-    brandTitle = "आय व खर्च",
+    brandTitle = "xpend",
     tabHome = "होम",
-    tabLedger = "खाता",
-    tabMonthly = "मासिक",
+    tabLedger = "गतिविधि",
+    tabMonthly = "ऑडिट",
     tabAnnual = "वार्षिक",
-    tabBudgets = "बजट",
+    tabBudgets = "योजना",
+    tabProfile = "प्रोफ़ाइल",
     homeListView = "सूची",
     homeGridView = "ग्रिड",
     monthlyExpensesTitle = "मासिक खर्च",

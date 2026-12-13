@@ -116,7 +116,7 @@ fun buildMonthlyExportText(
     categoriesMap: Map<String, FinanceCategory>
 ): String {
     val sb = StringBuilder()
-    sb.appendLine("Eye for Income Summary — $monthLabel")
+    sb.appendLine("xpend Summary — $monthLabel")
     sb.appendLine("Total Expenses: ${formatCurrency(stats.totalExpense, currency)}")
     sb.appendLine("Total Income: ${formatCurrency(stats.totalIncome, currency)}")
     sb.appendLine("Allocated Budget: ${formatCurrency(stats.totalAllocatedBudget, currency)}")

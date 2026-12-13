@@ -31,6 +31,8 @@ data class YearMonthKey(val year: Int, val month: Int) : Comparable<YearMonthKey
         return SimpleDateFormat("MMM", Locale.getDefault()).format(cal.time)
     }
 
+    fun shortLabel(): String = "${shortMonthLabel()} $year"
+
     fun previousMonth(): YearMonthKey =
         if (month == 1) YearMonthKey(year - 1, 12) else YearMonthKey(year, month - 1)
 

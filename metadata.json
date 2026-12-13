@@ -1,6 +1,6 @@
 {
-  "name": "Eye for Income",
-  "description": "Personal financial controlling app with customizable categories, multi-language support, Bento budget dashboard, date-wise entries, monthly summaries, and annual graphs.",
+  "name": "xpend",
+  "description": "xpend — Money follows my friend. Personal financial command center with deterministic ledger, monthly & yearly audits, CSV export, Kamaiti, goals, and Gemini AI chat & voice assistant.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

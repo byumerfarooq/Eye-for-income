@@ -41,8 +41,8 @@ class LocalSessionStore(context: Context) {
     }
 
     private fun readThemeMode(): AppThemeMode {
-        val raw = prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name)
-        return AppThemeMode.entries.firstOrNull { it.name == raw } ?: AppThemeMode.SYSTEM
+        val raw = prefs.getString(KEY_THEME_MODE, AppThemeMode.DARK.name)
+        return AppThemeMode.entries.firstOrNull { it.name == raw } ?: AppThemeMode.DARK
     }
 
     private fun readLocalSession(): LocalSession? {
@@ -50,6 +50,16 @@ class LocalSessionStore(context: Context) {
         val email = prefs.getString(KEY_LOCAL_EMAIL, "") ?: ""
         val name = prefs.getString(KEY_LOCAL_NAME, "") ?: ""
         return LocalSession(userId = uid, email = email, displayName = name)
+    }
+
+    fun hasSeenIntro(): Boolean = prefs.getBoolean(KEY_INTRO_SEEN, false)
+
+    fun markIntroSeen() {
+        prefs.edit().putBoolean(KEY_INTRO_SEEN, true).apply()
+    }
+
+    fun resetIntroSeen() {
+        prefs.edit().putBoolean(KEY_INTRO_SEEN, false).apply()
     }
 
     fun setThemeMode(mode: AppThemeMode) {
@@ -94,12 +104,13 @@ class LocalSessionStore(context: Context) {
     }
 
     companion object {
-        private const val PREFS_NAME = "eye_for_income_session"
+        private const val PREFS_NAME = "xpend_session_prefs"
         private const val KEY_STORAGE_MODE = "storage_mode"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_LOCAL_UID = "local_uid"
         private const val KEY_LOCAL_EMAIL = "local_email"
         private const val KEY_LOCAL_NAME = "local_name"
+        private const val KEY_INTRO_SEEN = "intro_seen"
 
         @Volatile
         private var INSTANCE: LocalSessionStore? = null

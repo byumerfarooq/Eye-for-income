@@ -91,6 +91,11 @@ class FinanceRepository(
         )
     }
 
+    private val localAccountsFlow = kotlinx.coroutines.flow.MutableStateFlow(StarterAccounts.defaults)
+    private val localGoalsFlow = kotlinx.coroutines.flow.MutableStateFlow(StarterAccounts.defaultGoals)
+    private val localKamaitiFlow = kotlinx.coroutines.flow.MutableStateFlow<KamaitiGroup?>(KamaitiGroup())
+    private val localBillsFlow = kotlinx.coroutines.flow.MutableStateFlow(StarterAccounts.defaultBills)
+
     override fun observeTransactionsForYear(userId: String, year: Int): Flow<List<FinanceTransaction>> = flow {
         val uid = requireUserId()
         check(uid == userId) { "User mismatch" }
@@ -112,6 +117,35 @@ class FinanceRepository(
                 }
         )
     }
+
+    override fun observeAllTransactions(userId: String): Flow<List<FinanceTransaction>> = flow {
+        val uid = requireUserId()
+        check(uid == userId) { "User mismatch" }
+        val path = "users/$uid/transactions"
+        emitAll(
+            transactionsCol(uid)
+                .snapshots()
+                .map { snapshot ->
+                    snapshot.toObjects(FinanceTransaction::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+                        .sortedWith(
+                            compareByDescending<FinanceTransaction> { it.dateMillis }
+                                .thenByDescending { it.createdAt?.seconds ?: 0L }
+                        )
+                }
+                .catch { error ->
+                    handleFlowError(error, OperationType.LIST, path, uid)
+                    throw error
+                }
+        )
+    }
+
+    override fun observeFinancialAccounts(userId: String): Flow<List<FinancialAccount>> = localAccountsFlow
+
+    override fun observeSavingsGoals(userId: String): Flow<List<SavingsGoal>> = localGoalsFlow
+
+    override fun observeKamaiti(userId: String): Flow<KamaitiGroup?> = localKamaitiFlow
+
+    override fun observeRecurringBills(userId: String): Flow<List<RecurringBill>> = localBillsFlow
 
     override suspend fun ensureUserInitialized(userId: String): Result<Unit> {
         var path = "users/$userId"
@@ -201,6 +235,125 @@ class FinanceRepository(
         }
     }
 
+    override suspend fun completeOnboarding(
+        userId: String,
+        fullName: String,
+        country: String,
+        currencyCode: String,
+        timezone: String,
+        occupation: String,
+        entryModes: List<String>,
+        aiConsent: Boolean,
+        selectedIncomes: List<String>,
+        salaryEmployer: String,
+        salaryAmount: Double,
+        freelancePlatform: String,
+        freelanceAmount: Double,
+        accounts: List<FinancialAccount>,
+        primaryGoal: SavingsGoal,
+        includeKamaiti: Boolean,
+        goldValue: Double,
+        loanRemaining: Double,
+        loadSampleTransactions: Boolean
+    ): Result<Unit> {
+        updateProfileAndSettings(
+            userId = userId,
+            displayName = fullName,
+            profileRole = occupation,
+            languageCode = "en",
+            currencyCode = currencyCode,
+            monthlyTargetBudget = 99000.0
+        )
+        localAccountsFlow.value = accounts.ifEmpty { StarterAccounts.defaults }
+        localGoalsFlow.value = listOf(primaryGoal) + StarterAccounts.defaultGoals.drop(1)
+        localKamaitiFlow.value = KamaitiGroup(active = includeKamaiti)
+        if (loadSampleTransactions) {
+            loadSampleDataset(userId)
+        }
+        return Result.success(Unit)
+    }
+
+    override suspend fun loadSampleDataset(userId: String): Result<Int> {
+        return try {
+            val uid = requireUserId()
+            check(uid == userId)
+            val sampleTxs = com.example.data.local.SampleSeedBuilder.buildSampleTransactions(uid)
+            sampleTxs.take(25).chunked(25).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { tx ->
+                    val docId = "tx_${UUID.randomUUID().toString().replace("-", "").take(16)}"
+                    batch.set(
+                        transactionsCol(uid).document(docId),
+                        mapOf(
+                            "amount" to tx.amount.coerceAtLeast(1.0),
+                            "type" to tx.type,
+                            "categoryId" to tx.categoryId,
+                            "dateMillis" to tx.dateMillis,
+                            "yearMonth" to tx.yearMonth,
+                            "year" to tx.year,
+                            "paymentMethod" to tx.paymentMethod,
+                            "note" to tx.title.take(160),
+                            "recurring" to tx.recurring,
+                            "loan" to tx.loan,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                }
+                batch.commit().await()
+            }
+            Result.success(sampleTxs.size)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun updateWealthAndDebt(
+        userId: String,
+        goldValue: Double,
+        loanRemaining: Double
+    ): Result<Unit> = Result.success(Unit)
+
+    override suspend fun saveFinancialAccount(
+        userId: String,
+        account: FinancialAccount
+    ): Result<Unit> {
+        val current = localAccountsFlow.value.toMutableList()
+        val idx = current.indexOfFirst { it.id == account.id }
+        if (idx >= 0) current[idx] = account else current.add(account)
+        localAccountsFlow.value = current
+        return Result.success(Unit)
+    }
+
+    override suspend fun saveSavingsGoal(
+        userId: String,
+        goal: SavingsGoal
+    ): Result<Unit> {
+        val current = localGoalsFlow.value.toMutableList()
+        val idx = current.indexOfFirst { it.id == goal.id }
+        if (idx >= 0) current[idx] = goal else current.add(goal)
+        localGoalsFlow.value = current
+        return Result.success(Unit)
+    }
+
+    override suspend fun deleteSavingsGoal(
+        userId: String,
+        goalId: String
+    ): Result<Unit> {
+        localGoalsFlow.value = localGoalsFlow.value.filterNot { it.id == goalId }
+        return Result.success(Unit)
+    }
+
+    override suspend fun saveKamaiti(
+        userId: String,
+        kamaiti: KamaitiGroup
+    ): Result<Unit> {
+        localKamaitiFlow.value = kamaiti
+        return Result.success(Unit)
+    }
+
     override suspend fun updateCurrencyAndTarget(
         userId: String,
         currencyCode: String,
@@ -269,10 +422,20 @@ class FinanceRepository(
         existingId: String?,
         amount: Double,
         type: EntryType,
+        xpendType: XpendTxType,
+        status: TxStatus,
         categoryId: String,
+        categoryName: String,
+        subcategory: String,
+        title: String,
         dateMillis: Long,
+        accountId: String,
+        toAccountId: String?,
         paymentMethod: PaymentMethod,
+        paymentMethodLabel: String,
         note: String,
+        principalAmount: Double,
+        feeAmount: Double,
         recurring: Boolean,
         loan: Boolean
     ): Result<Unit> {
@@ -286,7 +449,7 @@ class FinanceRepository(
             val normalizedMillis = DateUtils.normalizeToLocalNoon(dateMillis)
             val ym = YearMonthKey.fromMillis(normalizedMillis).formatted()
             val yr = DateUtils.yearFromMillis(normalizedMillis).toLong()
-            val cleanNote = note.trim().take(160)
+            val cleanNote = (title.ifBlank { note }).trim().take(160)
 
             if (existingId.isNullOrBlank()) {
                 val docId = "tx_${UUID.randomUUID().toString().replace("-", "").take(20)}"

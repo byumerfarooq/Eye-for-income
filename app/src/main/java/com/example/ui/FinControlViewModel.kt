@@ -3,24 +3,39 @@ package com.example.ui
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AccountType
+import com.example.data.AiAssistantRepository
+import com.example.data.AiParsedTransactionDraft
 import com.example.data.AnnualCategoryTotal
 import com.example.data.AnnualOverviewStats
+import com.example.data.AuditEngine
+import com.example.data.AuditPeriodSummary
 import com.example.data.BudgetAllocationRow
 import com.example.data.CategoryMonthlySummary
+import com.example.data.ChatMessageItem
 import com.example.data.CurrencyOption
+import com.example.data.DailySpendPoint
 import com.example.data.DailyTransactionGroup
 import com.example.data.DateUtils
 import com.example.data.EntryType
 import com.example.data.FinanceCategory
 import com.example.data.FinanceDataSource
 import com.example.data.FinanceTransaction
+import com.example.data.FinancialAccount
+import com.example.data.FinancialStage
+import com.example.data.KamaitiGroup
 import com.example.data.MonthBarPoint
 import com.example.data.MonthlyBudget
 import com.example.data.MonthlyOverviewStats
 import com.example.data.PaymentMethod
+import com.example.data.RecurringBill
+import com.example.data.SavingsGoal
+import com.example.data.TxStatus
 import com.example.data.UiState
 import com.example.data.UserProfile
+import com.example.data.XpendTxType
 import com.example.data.YearMonthKey
+import com.example.data.YearlyMonthBucket
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,17 +53,29 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.util.Calendar
+import java.util.UUID
+
+data class AuditFilterState(
+    val subcategory: String = "ALL",
+    val paymentMethod: String = "ALL",
+    val accountId: String = "ALL",
+    val search: String = ""
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class FinControlViewModel(
     private val repository: FinanceDataSource,
-    private val currentUserId: String
+    private val currentUserId: String,
+    private val aiRepository: AiAssistantRepository = AiAssistantRepository()
 ) : ViewModel() {
 
-    private val _selectedMonth = MutableStateFlow(YearMonthKey.current())
+    // Default to December 2026 so Sample Dataset & current audit period work seamlessly,
+    // while automatically displaying real transactions when user adds entries.
+    private val _selectedMonth = MutableStateFlow(YearMonthKey(2026, 12))
     val selectedMonth: StateFlow<YearMonthKey> = _selectedMonth.asStateFlow()
 
-    private val _selectedAnnualYear = MutableStateFlow(YearMonthKey.current().year)
+    private val _selectedAnnualYear = MutableStateFlow(2026)
     val selectedAnnualYear: StateFlow<Int> = _selectedAnnualYear.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
@@ -59,6 +86,46 @@ class FinControlViewModel(
 
     private val _entryTypeFilter = MutableStateFlow<EntryType?>(null)
     val entryTypeFilter: StateFlow<EntryType?> = _entryTypeFilter.asStateFlow()
+
+    private val _xpendActivityFilter = MutableStateFlow<XpendTxType?>(null)
+    val xpendActivityFilter: StateFlow<XpendTxType?> = _xpendActivityFilter.asStateFlow()
+
+    private val _homeGridView = MutableStateFlow(false)
+    val homeGridView: StateFlow<Boolean> = _homeGridView.asStateFlow()
+
+    private val _isolatedCategoryName = MutableStateFlow<String?>(null)
+    val isolatedCategoryName: StateFlow<String?> = _isolatedCategoryName.asStateFlow()
+
+    // Audit Drill-Down state
+    private val _auditCategoryName = MutableStateFlow("Travel")
+    val auditCategoryName: StateFlow<String> = _auditCategoryName.asStateFlow()
+
+    private val _auditIsAnnualScope = MutableStateFlow(false)
+    val auditIsAnnualScope: StateFlow<Boolean> = _auditIsAnnualScope.asStateFlow()
+
+    private val _auditReturnToYearly = MutableStateFlow(false)
+    val auditReturnToYearly: StateFlow<Boolean> = _auditReturnToYearly.asStateFlow()
+
+    private val _auditFilters = MutableStateFlow(AuditFilterState())
+    val auditFilters: StateFlow<AuditFilterState> = _auditFilters.asStateFlow()
+
+    // AI Chat & Draft state
+    private val _aiMessages = MutableStateFlow(
+        listOf(
+            ChatMessageItem(
+                id = "ai_welcome",
+                isUser = false,
+                text = "Assalam-o-Alaikum! Tell me what you spent, earned, or transferred (e.g. \"I spent Rs. 500 on petrol today from Cash\" or \"Received 45000 freelance payment in SadaPay\"). I will prepare a structured draft for your confirmation."
+            )
+        )
+    )
+    val aiMessages: StateFlow<List<ChatMessageItem>> = _aiMessages.asStateFlow()
+
+    private val _pendingAiDraft = MutableStateFlow<AiParsedTransactionDraft?>(null)
+    val pendingAiDraft: StateFlow<AiParsedTransactionDraft?> = _pendingAiDraft.asStateFlow()
+
+    private val _isAiThinking = MutableStateFlow(false)
+    val isAiThinking: StateFlow<Boolean> = _isAiThinking.asStateFlow()
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
     val messages = _messages.asSharedFlow()
@@ -76,6 +143,10 @@ class FinControlViewModel(
             .flatMapLatest { ym -> repository.observeBudgetsForMonth(currentUserId, ym.formatted()) }
             .toUiStateFlow("Failed to load monthly budgets")
 
+    val allTransactionsState: StateFlow<UiState<List<FinanceTransaction>>> =
+        repository.observeAllTransactions(currentUserId)
+            .toUiStateFlow("Failed to load transactions")
+
     private val monthYearTransactionsState: StateFlow<UiState<List<FinanceTransaction>>> =
         _selectedMonth
             .map { it.year }
@@ -87,6 +158,26 @@ class FinControlViewModel(
         _selectedAnnualYear
             .flatMapLatest { yr -> repository.observeTransactionsForYear(currentUserId, yr) }
             .toUiStateFlow("Failed to load annual transactions")
+
+    val financialAccounts: StateFlow<List<FinancialAccount>> =
+        repository.observeFinancialAccounts(currentUserId)
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    val savingsGoals: StateFlow<List<SavingsGoal>> =
+        repository.observeSavingsGoals(currentUserId)
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    val kamaitiGroup: StateFlow<KamaitiGroup?> =
+        repository.observeKamaiti(currentUserId)
+            .catch { emit(null) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
+
+    val recurringBills: StateFlow<List<RecurringBill>> =
+        repository.observeRecurringBills(currentUserId)
+            .catch { emit(emptyList()) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
     val userProfile: StateFlow<UserProfile?> = profileFlow
         .map { state -> (state as? UiState.Success)?.data }
@@ -101,13 +192,13 @@ class FinControlViewModel(
             val code = (state as? UiState.Success)?.data?.currencyCode
             CurrencyOption.fromCode(code)
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CurrencyOption.USD)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), CurrencyOption.PKR)
 
     val monthlyTargetBudget: StateFlow<Double> = profileFlow
         .map { state ->
-            (state as? UiState.Success)?.data?.monthlyTargetBudget ?: 2500.0
+            (state as? UiState.Success)?.data?.monthlyTargetBudget ?: 99000.0
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 2500.0)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 99000.0)
 
     val categoriesMap: StateFlow<Map<String, FinanceCategory>> = categoriesState
         .map { state ->
@@ -128,6 +219,35 @@ class FinControlViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
+    val allTransactions: StateFlow<List<FinanceTransaction>> = allTransactionsState
+        .map { state -> (state as? UiState.Success)?.data.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    val accountsById: StateFlow<Map<String, FinancialAccount>> = financialAccounts
+        .map { list -> list.associateBy { it.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyMap())
+
+    val totalLiquidBalance: StateFlow<Double> =
+        combine(financialAccounts, allTransactions) { accs, txs ->
+            AuditEngine.computeTotalLiquidBalance(accs, txs)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 0.0)
+
+    val totalSavingsBalance: StateFlow<Double> =
+        combine(financialAccounts, allTransactions) { accs, txs ->
+            AuditEngine.computeTotalSavingsBalance(accs, txs)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 0.0)
+
+    val netWorth: StateFlow<Double> =
+        combine(financialAccounts, allTransactions, userProfile, kamaitiGroup) { accs, txs, prof, kam ->
+            AuditEngine.computeNetWorth(
+                accounts = accs,
+                allTransactions = txs,
+                goldValue = prof?.goldValue ?: 0.0,
+                kamaiti = kam,
+                loanRemaining = prof?.loanRemaining ?: 0.0
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 0.0)
+
     val currentMonthTransactions: StateFlow<UiState<List<FinanceTransaction>>> =
         combine(_selectedMonth, monthYearTransactionsState) { ym, txState ->
             when (txState) {
@@ -140,55 +260,23 @@ class FinControlViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState.Loading)
 
-    val ledgerDailyGroups: StateFlow<UiState<List<DailyTransactionGroup>>> =
-        combine(
-            currentMonthTransactions,
-            categoriesMap,
-            _searchQuery,
-            _selectedCategoryFilter,
-            _entryTypeFilter
-        ) { txState, catMap, query, catFilter, typeFilter ->
-            when (txState) {
-                is UiState.Loading -> UiState.Loading
-                is UiState.Error -> txState
-                is UiState.Success -> {
-                    val trimmed = query.trim().lowercase()
-                    val filtered = txState.data.filter { tx ->
-                        val matchesCat = catFilter == null || tx.categoryId == catFilter
-                        val matchesType = typeFilter == null || tx.entryType() == typeFilter
-                        val catName = catMap[tx.categoryId]?.name?.lowercase().orEmpty()
-                        val matchesQuery = trimmed.isEmpty() ||
-                            tx.note.lowercase().contains(trimmed) ||
-                            catName.contains(trimmed) ||
-                            tx.method().label.lowercase().contains(trimmed)
-                        matchesCat && matchesType && matchesQuery
-                    }
+    val currentMonthAuditSummary: StateFlow<AuditPeriodSummary> =
+        currentMonthTransactions.map { st ->
+            val txs = (st as? UiState.Success)?.data.orEmpty()
+            AuditEngine.summarizeTransactions(txs)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AuditPeriodSummary())
 
-                    val grouped = filtered
-                        .groupBy { DateUtils.dayKey(it.dateMillis) }
-                        .entries
-                        .map { (key, entries) ->
-                            val sortedEntries = entries.sortedByDescending { it.createdAt?.seconds ?: 0L }
-                            val firstMillis = sortedEntries.firstOrNull()?.dateMillis ?: 0L
-                            DailyTransactionGroup(
-                                dayKey = key,
-                                headerLabel = DateUtils.formatDayHeader(firstMillis),
-                                dateMillis = firstMillis,
-                                expenseSubtotal = sortedEntries
-                                    .filter { it.entryType() == EntryType.EXPENSE }
-                                    .sumOf { it.amount },
-                                incomeSubtotal = sortedEntries
-                                    .filter { it.entryType() == EntryType.INCOME }
-                                    .sumOf { it.amount },
-                                entries = sortedEntries
-                            )
-                        }
-                        .sortedByDescending { it.dateMillis }
+    val currentMonthDailySeries: StateFlow<List<DailySpendPoint>> =
+        currentMonthTransactions.map { st ->
+            val txs = (st as? UiState.Success)?.data.orEmpty()
+            AuditEngine.getDailySpendingSeries(txs, 31)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
-                    UiState.Success(grouped)
-                }
-            }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState.Loading)
+    val financialStage: StateFlow<FinancialStage> =
+        combine(currentMonthAuditSummary, userProfile) { sum, prof ->
+            val estimatedIncome = (prof?.monthlySalaryEstimate ?: 0.0) + (prof?.monthlyFreelanceEstimate ?: 0.0)
+            AuditEngine.diagnoseStage(maxOf(sum.income, estimatedIncome))
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), FinancialStage.SECURITY)
 
     val monthlyOverview: StateFlow<UiState<MonthlyOverviewStats>> =
         combine(
@@ -206,63 +294,46 @@ class FinControlViewModel(
                     val transactions = (txState as UiState.Success).data
                     val categories = (catState as UiState.Success).data
                     val budgets = (budState as UiState.Success).data.associateBy { it.categoryId }
+                    val periodSummary = AuditEngine.summarizeTransactions(transactions)
+                    val budgetMapDouble = budgets.mapValues { it.value.allocatedAmount }
+                    val summaries = AuditEngine.getCategoryBreakdown(transactions, categories, budgetMapDouble)
 
-                    val expenses = transactions.filter { it.entryType() == EntryType.EXPENSE }
-                    val incomes = transactions.filter { it.entryType() == EntryType.INCOME }
-
-                    val totalExpense = expenses.sumOf { it.amount }
-                    val totalIncome = incomes.sumOf { it.amount }
-
-                    val expenseCategories = categories.filter { it.entryType() == EntryType.EXPENSE }
-                    val expensesByCat = expenses.groupBy { it.categoryId }
-
-                    val summaries = expenseCategories
-                        .mapNotNull { cat ->
-                            val catTx = expensesByCat[cat.id].orEmpty()
-                            val spent = catTx.sumOf { it.amount }
-                            val allocated = budgets[cat.id]?.allocatedAmount ?: 0.0
-                            if (spent == 0.0 && allocated == 0.0 && cat.archived) {
-                                null
-                            } else {
-                                CategoryMonthlySummary(
-                                    category = cat,
-                                    spent = spent,
-                                    allocated = allocated,
-                                    transactionCount = catTx.size
-                                )
-                            }
-                        }
-                        .sortedWith(
-                            compareByDescending<CategoryMonthlySummary> { it.spent }
-                                .thenByDescending { it.allocated }
-                        )
-
-                    val knownIds = expenseCategories.map { it.id }.toSet()
-                    val unbudgetedTotal = expenses.filter { it.categoryId !in knownIds }.sumOf { it.amount }
-                    val totalAllocated = budgets.values.sumOf { it.allocatedAmount }
                     val catById = categories.associateBy { it.id }
-                    val recurringExpenseTotal = expenses.filter { tx ->
+                    val completedExpenses = transactions.filter {
+                        it.resolvedStatus() == TxStatus.COMPLETED && it.resolvedXpendType() == XpendTxType.EXPENSE
+                    }
+                    val recurringTotal = completedExpenses.filter { tx ->
                         tx.recurring || (catById[tx.categoryId]?.recurring == true)
                     }.sumOf { it.amount }
-                    val loanExpenseTotal = expenses.filter { tx ->
-                        tx.loan || (catById[tx.categoryId]?.loan == true)
+                    val loanTotal = transactions.filter { tx ->
+                        itIsLoan(tx, catById)
                     }.sumOf { it.amount }
 
                     UiState.Success(
                         MonthlyOverviewStats(
-                            totalExpense = totalExpense,
-                            totalIncome = totalIncome,
-                            totalAllocatedBudget = totalAllocated,
+                            totalExpense = periodSummary.expenses,
+                            totalIncome = periodSummary.income,
+                            totalAllocatedBudget = budgets.values.sumOf { it.allocatedAmount },
                             overallTargetBudget = targetBudget,
                             categorySummaries = summaries,
-                            unbudgetedExpenseTotal = unbudgetedTotal,
-                            recurringExpenseTotal = recurringExpenseTotal,
-                            loanExpenseTotal = loanExpenseTotal
+                            unbudgetedExpenseTotal = 0.0,
+                            recurringExpenseTotal = recurringTotal,
+                            loanExpenseTotal = loanTotal
                         )
                     )
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState.Loading)
+
+    private fun itIsLoan(tx: FinanceTransaction, catById: Map<String, FinanceCategory>): Boolean =
+        tx.resolvedStatus() == TxStatus.COMPLETED &&
+            (tx.resolvedXpendType() == XpendTxType.LOAN_REPAYMENT || tx.loan || (catById[tx.categoryId]?.loan == true))
+
+    val yearlyMonthlySeries: StateFlow<List<YearlyMonthBucket>> =
+        combine(_selectedAnnualYear, annualTransactionsState) { year, txState ->
+            val txs = (txState as? UiState.Success)?.data.orEmpty()
+            AuditEngine.getYearlyMonthlySeries(year, txs)
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
     val annualOverview: StateFlow<UiState<AnnualOverviewStats>> =
         combine(
@@ -277,50 +348,44 @@ class FinControlViewModel(
                 txState is UiState.Loading || catState is UiState.Loading -> UiState.Loading
                 else -> {
                     val transactions = (txState as UiState.Success).data
-                    val categories = (catState as UiState.Success).data.associateBy { it.id }
-
-                    val expenses = transactions.filter { it.entryType() == EntryType.EXPENSE }
-                    val incomes = transactions.filter { it.entryType() == EntryType.INCOME }
-
-                    val totalExpense = expenses.sumOf { it.amount }
-                    val totalIncome = incomes.sumOf { it.amount }
-
-                    val expenseByMonth = expenses.groupBy { DateUtils.monthFromMillis(it.dateMillis) }
-                    val incomeByMonth = incomes.groupBy { DateUtils.monthFromMillis(it.dateMillis) }
-
-                    val points = (1..12).map { month ->
-                        val ym = YearMonthKey(year, month)
+                    val categories = (catState as? UiState.Success)?.data.orEmpty()
+                    val catMap = categories.associateBy { it.id }
+                    val sum = AuditEngine.summarizeTransactions(transactions)
+                    val series = AuditEngine.getYearlyMonthlySeries(year, transactions)
+                    val points = series.map { bucket ->
                         MonthBarPoint(
-                            month = month,
-                            shortLabel = ym.shortMonthLabel(),
-                            expense = expenseByMonth[month].orEmpty().sumOf { it.amount },
-                            income = incomeByMonth[month].orEmpty().sumOf { it.amount },
+                            month = bucket.monthIndex + 1,
+                            shortLabel = bucket.shortLabel,
+                            expense = bucket.summary.expenses,
+                            income = bucket.summary.income,
                             budgetTarget = targetBudget
                         )
                     }
-
-                    val activeMonths = points.filter { it.expense > 0.0 }
-                    val avgMonthly = if (activeMonths.isNotEmpty()) {
-                        totalExpense / activeMonths.size
-                    } else {
-                        0.0
-                    }
+                    val activeMonths = points.filter { it.expense > 0.0 || it.income > 0.0 }
+                    val avgMonthly = if (activeMonths.isNotEmpty()) sum.expenses / activeMonths.size else 0.0
                     val peak = points.maxByOrNull { it.expense }
                     val peakLabel = if (peak != null && peak.expense > 0.0) peak.shortLabel else "—"
                     val peakAmt = peak?.expense ?: 0.0
-                    val underTarget = if (targetBudget > 0.0) {
-                        activeMonths.count { it.expense <= targetBudget }
-                    } else 0
+                    val underTarget = if (targetBudget > 0.0) activeMonths.count { it.expense <= targetBudget } else 0
 
-                    val topCats = expenses
+                    val completedExpenses = transactions.filter {
+                        it.resolvedStatus() == TxStatus.COMPLETED && it.resolvedXpendType() == XpendTxType.EXPENSE
+                    }
+                    val topCats = completedExpenses
                         .groupBy { it.categoryId }
                         .mapNotNull { (catId, list) ->
-                            val cat = categories[catId] ?: return@mapNotNull null
+                            val cat = catMap[catId] ?: categories.firstOrNull {
+                                it.name.equals(list.firstOrNull()?.categoryName, ignoreCase = true)
+                            } ?: FinanceCategory(
+                                id = catId,
+                                name = list.firstOrNull()?.categoryName?.ifBlank { "General" } ?: "General",
+                                colorHex = 0xFF8B5CF6L
+                            )
                             val amt = list.sumOf { it.amount }
                             AnnualCategoryTotal(
                                 category = cat,
                                 totalAmount = amt,
-                                shareFraction = if (totalExpense > 0.0) (amt / totalExpense).toFloat() else 0f
+                                shareFraction = if (sum.expenses > 0.0) (amt / sum.expenses).toFloat() else 0f
                             )
                         }
                         .sortedByDescending { it.totalAmount }
@@ -328,8 +393,8 @@ class FinControlViewModel(
                     UiState.Success(
                         AnnualOverviewStats(
                             year = year,
-                            totalAnnualExpense = totalExpense,
-                            totalAnnualIncome = totalIncome,
+                            totalAnnualExpense = sum.expenses,
+                            totalAnnualIncome = sum.income,
                             averageMonthlyExpense = avgMonthly,
                             peakMonthLabel = peakLabel,
                             peakMonthAmount = peakAmt,
@@ -339,6 +404,58 @@ class FinControlViewModel(
                             topCategories = topCats
                         )
                     )
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState.Loading)
+
+    val ledgerDailyGroups: StateFlow<UiState<List<DailyTransactionGroup>>> =
+        combine(
+            allTransactionsState,
+            categoriesMap,
+            _searchQuery,
+            _selectedCategoryFilter,
+            _xpendActivityFilter
+        ) { txState, catMap, query, catFilter, xTypeFilter ->
+            when (txState) {
+                is UiState.Loading -> UiState.Loading
+                is UiState.Error -> txState
+                is UiState.Success -> {
+                    val trimmed = query.trim().lowercase()
+                    val filtered = txState.data.filter { tx ->
+                        val matchesCat = catFilter == null || tx.categoryId == catFilter
+                        val matchesType = xTypeFilter == null || tx.resolvedXpendType() == xTypeFilter
+                        val catName = (catMap[tx.categoryId]?.name ?: tx.categoryName).lowercase()
+                        val matchesQuery = trimmed.isEmpty() ||
+                            tx.title.lowercase().contains(trimmed) ||
+                            tx.note.lowercase().contains(trimmed) ||
+                            catName.contains(trimmed) ||
+                            tx.subcategory.lowercase().contains(trimmed) ||
+                            tx.paymentMethodLabel.lowercase().contains(trimmed)
+                        matchesCat && matchesType && matchesQuery
+                    }
+
+                    val grouped = filtered
+                        .groupBy { DateUtils.dayKey(it.dateMillis) }
+                        .entries
+                        .map { (key, entries) ->
+                            val sortedEntries = entries.sortedByDescending { it.dateMillis }
+                            val firstMillis = sortedEntries.firstOrNull()?.dateMillis ?: 0L
+                            DailyTransactionGroup(
+                                dayKey = key,
+                                headerLabel = DateUtils.formatDayHeader(firstMillis),
+                                dateMillis = firstMillis,
+                                expenseSubtotal = sortedEntries
+                                    .filter { it.resolvedStatus() == TxStatus.COMPLETED && it.resolvedXpendType() == XpendTxType.EXPENSE }
+                                    .sumOf { it.amount },
+                                incomeSubtotal = sortedEntries
+                                    .filter { it.resolvedStatus() == TxStatus.COMPLETED && it.resolvedXpendType() == XpendTxType.INCOME }
+                                    .sumOf { it.amount },
+                                entries = sortedEntries
+                            )
+                        }
+                        .sortedByDescending { it.dateMillis }
+
+                    UiState.Success(grouped)
                 }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), UiState.Loading)
@@ -359,7 +476,7 @@ class FinControlViewModel(
                         .filter { !it.archived && it.entryType() == EntryType.EXPENSE }
                     val budgetMap = (budState as UiState.Success).data.associateBy { it.categoryId }
                     val spentByCat = (txState as UiState.Success).data
-                        .filter { it.entryType() == EntryType.EXPENSE }
+                        .filter { it.resolvedStatus() == TxStatus.COMPLETED && it.resolvedXpendType() == XpendTxType.EXPENSE }
                         .groupBy { it.categoryId }
                         .mapValues { (_, list) -> list.sumOf { it.amount } }
 
@@ -385,65 +502,310 @@ class FinControlViewModel(
 
     fun selectPreviousMonth() {
         _selectedMonth.value = _selectedMonth.value.previousMonth()
+        _selectedAnnualYear.value = _selectedMonth.value.year
     }
 
     fun selectNextMonth() {
         _selectedMonth.value = _selectedMonth.value.nextMonth()
+        _selectedAnnualYear.value = _selectedMonth.value.year
     }
 
-    fun selectMonth(yearMonthKey: YearMonthKey) {
-        _selectedMonth.value = yearMonthKey
+    fun selectMonth(year: Int, month1to12: Int) {
+        val ym = YearMonthKey(year.coerceIn(2020, 2030), month1to12.coerceIn(1, 12))
+        _selectedMonth.value = ym
+        _selectedAnnualYear.value = ym.year
     }
 
     fun selectPreviousYear() {
-        _selectedAnnualYear.value = (_selectedAnnualYear.value - 1).coerceAtLeast(1970)
+        _selectedAnnualYear.value = (_selectedAnnualYear.value - 1).coerceAtLeast(2020)
     }
 
     fun selectNextYear() {
-        _selectedAnnualYear.value = (_selectedAnnualYear.value + 1).coerceAtMost(2100)
+        _selectedAnnualYear.value = (_selectedAnnualYear.value + 1).coerceAtMost(2030)
+    }
+
+    fun selectYear(year: Int) {
+        _selectedAnnualYear.value = year.coerceIn(2020, 2030)
+    }
+
+    fun toggleHomeGridView() {
+        _homeGridView.value = !_homeGridView.value
+    }
+
+    fun toggleIsolateCategory(categoryName: String) {
+        _isolatedCategoryName.value = if (_isolatedCategoryName.value == categoryName) null else categoryName
     }
 
     fun updateSearchQuery(query: String) {
         _searchQuery.value = query
     }
 
-    fun toggleCategoryFilter(categoryId: String?) {
-        _selectedCategoryFilter.value =
-            if (_selectedCategoryFilter.value == categoryId) null else categoryId
+    fun setXpendActivityFilter(type: XpendTxType?) {
+        _xpendActivityFilter.value = if (_xpendActivityFilter.value == type) null else type
     }
 
-    fun setEntryTypeFilter(type: EntryType?) {
-        _entryTypeFilter.value = if (_entryTypeFilter.value == type) null else type
+    fun openCategoryAudit(
+        categoryName: String,
+        isAnnualScope: Boolean,
+        returnToYearly: Boolean
+    ) {
+        _auditCategoryName.value = categoryName
+        _auditIsAnnualScope.value = isAnnualScope
+        _auditReturnToYearly.value = returnToYearly
+        _auditFilters.value = AuditFilterState()
+    }
+
+    fun updateAuditFilters(transform: (AuditFilterState) -> AuditFilterState) {
+        _auditFilters.value = transform(_auditFilters.value)
+    }
+
+    fun clearAuditFilters() {
+        _auditFilters.value = AuditFilterState()
+    }
+
+    fun completeOnboarding(
+        fullName: String,
+        country: String,
+        currencyCode: String,
+        timezone: String,
+        occupation: String,
+        entryModes: List<String>,
+        aiConsent: Boolean,
+        selectedIncomes: List<String>,
+        salaryEmployer: String,
+        salaryAmount: Double,
+        freelancePlatform: String,
+        freelanceAmount: Double,
+        accounts: List<FinancialAccount>,
+        primaryGoal: SavingsGoal,
+        includeKamaiti: Boolean,
+        goldValue: Double,
+        loanRemaining: Double,
+        loadSampleTransactions: Boolean,
+        onComplete: () -> Unit
+    ) {
+        viewModelScope.launch {
+            repository.completeOnboarding(
+                userId = currentUserId,
+                fullName = fullName,
+                country = country,
+                currencyCode = currencyCode,
+                timezone = timezone,
+                occupation = occupation,
+                entryModes = entryModes,
+                aiConsent = aiConsent,
+                selectedIncomes = selectedIncomes,
+                salaryEmployer = salaryEmployer,
+                salaryAmount = salaryAmount,
+                freelancePlatform = freelancePlatform,
+                freelanceAmount = freelanceAmount,
+                accounts = accounts,
+                primaryGoal = primaryGoal,
+                includeKamaiti = includeKamaiti,
+                goldValue = goldValue,
+                loanRemaining = loanRemaining,
+                loadSampleTransactions = loadSampleTransactions
+            ).onSuccess {
+                if (loadSampleTransactions) {
+                    _selectedMonth.value = YearMonthKey(2026, 12)
+                    _selectedAnnualYear.value = 2026
+                } else {
+                    val cal = Calendar.getInstance()
+                    _selectedMonth.value = YearMonthKey(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
+                    _selectedAnnualYear.value = cal.get(Calendar.YEAR)
+                }
+                _messages.tryEmit("Command center initialized!")
+                onComplete()
+            }.onFailure { err ->
+                _messages.tryEmit(err.localizedMessage ?: "Failed to finish onboarding")
+            }
+        }
+    }
+
+    fun loadSampleDataset(onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.loadSampleDataset(currentUserId)
+                .onSuccess { count ->
+                    _selectedMonth.value = YearMonthKey(2026, 12)
+                    _selectedAnnualYear.value = 2026
+                    _messages.tryEmit("Loaded $count multi-year sample records (Dec 2026 active)")
+                    onComplete()
+                }
+                .onFailure { err ->
+                    _messages.tryEmit(err.localizedMessage ?: "Failed to load sample dataset")
+                }
+        }
+    }
+
+    fun sendAiPrompt(promptText: String) {
+        val clean = promptText.trim()
+        if (clean.isEmpty()) return
+
+        _aiMessages.value = _aiMessages.value + ChatMessageItem(
+            id = "u_${UUID.randomUUID().toString().take(8)}",
+            isUser = true,
+            text = clean
+        )
+
+        val aiEnabled = userProfile.value?.aiConsent ?: true
+        if (!aiEnabled) {
+            val draft = AuditEngine.parseNaturalLanguageOfflineFallback(
+                input = clean,
+                accounts = financialAccounts.value,
+                categories = activeCategories.value,
+                currencyCode = currencyOption.value.code
+            )
+            _pendingAiDraft.value = draft
+            _aiMessages.value = _aiMessages.value + ChatMessageItem(
+                id = "a_${UUID.randomUUID().toString().take(8)}",
+                isUser = false,
+                text = "Prepared an offline quick draft because cloud AI parsing is disabled in Preferences. Review & Confirm below."
+            )
+            return
+        }
+
+        viewModelScope.launch {
+            _isAiThinking.value = true
+            val sum = currentMonthAuditSummary.value
+            val summaryText = "Income=${sum.income} PKR, Expenses=${sum.expenses} PKR, LiquidBalance=${totalLiquidBalance.value} PKR"
+            val result = aiRepository.parsePromptWithGemini(
+                userPrompt = clean,
+                accounts = financialAccounts.value,
+                contextSummary = summaryText
+            )
+            _isAiThinking.value = false
+            result.onSuccess { response ->
+                _aiMessages.value = _aiMessages.value + ChatMessageItem(
+                    id = "a_${UUID.randomUUID().toString().take(8)}",
+                    isUser = false,
+                    text = response.replyText
+                )
+                if (response.draft != null) {
+                    _pendingAiDraft.value = response.draft
+                }
+            }.onFailure { err ->
+                val errorMsg = err.localizedMessage ?: "Gemini AI failed to respond."
+                _aiMessages.value = _aiMessages.value + ChatMessageItem(
+                    id = "e_${UUID.randomUUID().toString().take(8)}",
+                    isUser = false,
+                    text = "AI Error: $errorMsg",
+                    isError = true
+                )
+                _messages.tryEmit(errorMsg)
+            }
+        }
+    }
+
+    fun updatePendingAiDraft(transform: (AiParsedTransactionDraft) -> AiParsedTransactionDraft) {
+        _pendingAiDraft.value = _pendingAiDraft.value?.let(transform)
+    }
+
+    fun discardPendingAiDraft() {
+        _pendingAiDraft.value = null
+    }
+
+    fun confirmPendingAiDraft(onPosted: () -> Unit = {}) {
+        val draft = _pendingAiDraft.value ?: return
+        val catObj = activeCategories.value.firstOrNull {
+            it.name.equals(draft.category, ignoreCase = true)
+        } ?: activeCategories.value.firstOrNull()
+        val entryType = if (draft.type == XpendTxType.INCOME) EntryType.INCOME else EntryType.EXPENSE
+        val pm = when {
+            draft.paymentMethodLabel.contains("Cash", true) -> PaymentMethod.CASH
+            draft.paymentMethodLabel.contains("Card", true) -> PaymentMethod.CARD
+            draft.paymentMethodLabel.contains("Bank", true) -> PaymentMethod.BANK
+            else -> PaymentMethod.WALLET
+        }
+        val targetMillis = DateUtils.firstDayNoonMillis(_selectedMonth.value) + (11L * 86_400_000L)
+
+        saveTransaction(
+            existingId = null,
+            amount = draft.amount,
+            type = entryType,
+            xpendType = draft.type,
+            status = TxStatus.COMPLETED,
+            categoryId = catObj?.id ?: "cat_other",
+            categoryName = draft.category,
+            subcategory = draft.subcategory,
+            title = draft.title,
+            dateMillis = targetMillis,
+            accountId = draft.accountId,
+            toAccountId = draft.toAccountId,
+            paymentMethod = pm,
+            paymentMethodLabel = draft.paymentMethodLabel,
+            note = draft.title,
+            principalAmount = if (draft.type == XpendTxType.LOAN_REPAYMENT) draft.amount else 0.0,
+            feeAmount = 0.0,
+            recurring = false,
+            loan = draft.type == XpendTxType.LOAN_REPAYMENT
+        ) {
+            _pendingAiDraft.value = null
+            _aiMessages.value = _aiMessages.value + ChatMessageItem(
+                id = "ok_${UUID.randomUUID().toString().take(8)}",
+                isUser = false,
+                text = "Confirmed & posted to Double-Entry Ledger."
+            )
+            onPosted()
+        }
     }
 
     fun saveTransaction(
         existingId: String?,
         amount: Double,
         type: EntryType,
+        xpendType: XpendTxType = if (type == EntryType.INCOME) XpendTxType.INCOME else XpendTxType.EXPENSE,
+        status: TxStatus = TxStatus.COMPLETED,
         categoryId: String,
+        categoryName: String = "",
+        subcategory: String = "General",
+        title: String = "",
         dateMillis: Long,
+        accountId: String = financialAccounts.value.firstOrNull()?.id ?: "acc-meezan",
+        toAccountId: String? = null,
         paymentMethod: PaymentMethod,
+        paymentMethodLabel: String = paymentMethod.label,
         note: String,
+        principalAmount: Double = 0.0,
+        feeAmount: Double = 0.0,
         recurring: Boolean,
         loan: Boolean,
         onComplete: () -> Unit
     ) {
         viewModelScope.launch {
+            val resolvedCatName = categoryName.ifBlank {
+                categoriesMap.value[categoryId]?.name ?: when (xpendType) {
+                    XpendTxType.TRANSFER -> "Own Transfer"
+                    XpendTxType.SAVINGS -> "Emergency Fund"
+                    XpendTxType.INVESTMENT -> "Gold & Funds"
+                    XpendTxType.LOAN_REPAYMENT -> "Personal Loan"
+                    else -> "General"
+                }
+            }
             repository.saveTransaction(
                 userId = currentUserId,
                 existingId = existingId,
                 amount = amount,
                 type = type,
+                xpendType = xpendType,
+                status = status,
                 categoryId = categoryId,
+                categoryName = resolvedCatName,
+                subcategory = subcategory,
+                title = title.ifBlank { note.ifBlank { "$resolvedCatName Entry" } },
                 dateMillis = dateMillis,
+                accountId = accountId,
+                toAccountId = toAccountId,
                 paymentMethod = paymentMethod,
+                paymentMethodLabel = paymentMethodLabel,
                 note = note,
+                principalAmount = principalAmount,
+                feeAmount = feeAmount,
                 recurring = recurring,
                 loan = loan
             ).onSuccess {
                 _selectedMonth.value = YearMonthKey.fromMillis(dateMillis)
                 _selectedAnnualYear.value = DateUtils.yearFromMillis(dateMillis)
-                _messages.tryEmit(if (existingId == null) "Entry saved" else "Entry updated")
+                _messages.tryEmit(if (existingId == null) "Posted to Double-Entry Ledger" else "Entry updated")
                 onComplete()
             }.onFailure { err ->
                 _messages.tryEmit(err.localizedMessage ?: "Could not save entry")
@@ -608,6 +970,66 @@ class FinControlViewModel(
         }
     }
 
+    fun updateWealthAndDebt(goldValue: Double, loanRemaining: Double, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.updateWealthAndDebt(currentUserId, goldValue, loanRemaining)
+                .onSuccess {
+                    _messages.tryEmit("Assets & liabilities updated")
+                    onComplete()
+                }
+                .onFailure { err ->
+                    _messages.tryEmit(err.localizedMessage ?: "Failed to update assets")
+                }
+        }
+    }
+
+    fun saveFinancialAccount(account: FinancialAccount, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveFinancialAccount(currentUserId, account)
+                .onSuccess {
+                    _messages.tryEmit("Account saved")
+                    onComplete()
+                }
+                .onFailure { err ->
+                    _messages.tryEmit(err.localizedMessage ?: "Failed to save account")
+                }
+        }
+    }
+
+    fun saveSavingsGoal(goal: SavingsGoal, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveSavingsGoal(currentUserId, goal)
+                .onSuccess {
+                    _messages.tryEmit("Savings goal saved")
+                    onComplete()
+                }
+                .onFailure { err ->
+                    _messages.tryEmit(err.localizedMessage ?: "Failed to save goal")
+                }
+        }
+    }
+
+    fun deleteSavingsGoal(goalId: String) {
+        viewModelScope.launch {
+            repository.deleteSavingsGoal(currentUserId, goalId)
+                .onSuccess { _messages.tryEmit("Goal removed") }
+                .onFailure { err -> _messages.tryEmit(err.localizedMessage ?: "Could not delete goal") }
+        }
+    }
+
+    fun saveKamaiti(kamaiti: KamaitiGroup, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.saveKamaiti(currentUserId, kamaiti)
+                .onSuccess {
+                    _messages.tryEmit("Kamaiti pool updated")
+                    onComplete()
+                }
+                .onFailure { err ->
+                    _messages.tryEmit(err.localizedMessage ?: "Failed to save Kamaiti")
+                }
+        }
+    }
+
     fun resetCurrentMonth(resetBudgets: Boolean, onComplete: () -> Unit = {}) {
         val ym = _selectedMonth.value
         viewModelScope.launch {
@@ -653,7 +1075,7 @@ class FinControlViewModel(
             )
 
     private companion object {
-        const val TAG = "FinControlVM"
+        const val TAG = "XpendVM"
         const val STOP_TIMEOUT_MILLIS = 5000L
     }
 }

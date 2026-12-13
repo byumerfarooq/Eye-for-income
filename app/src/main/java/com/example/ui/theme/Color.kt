@@ -2,85 +2,74 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val EmeraldPrimaryLight = Color(0xFF0E5A43)
-val OnEmeraldPrimaryLight = Color(0xFFFFFFFF)
-val EmeraldContainerLight = Color(0xFFD5EFE4)
-val OnEmeraldContainerLight = Color(0xFF073627)
+// =============================================================================
+// XPEND DESIGN SYSTEM TOKENS (DARK: OBSIDIAN NAVY GLASS | LIGHT: FROSTED ALABASTER)
+// =============================================================================
 
-val SageSecondaryLight = Color(0xFF2B6B56)
-val OnSageSecondaryLight = Color(0xFFFFFFFF)
-val SageContainerLight = Color(0xFFE0ECE7)
-val OnSageContainerLight = Color(0xFF13362A)
+// Dark Theme Tokens
+val XpendDarkCanvas = Color(0xFF090D1A)
+val XpendDarkCanvasTop = Color(0xFF0B1024)
+val XpendDarkCanvasBottom = Color(0xFF070A16)
+val XpendDarkGlassBg = Color(0xB8131A34)        // ~72% #131A34
+val XpendDarkGlassElevated = Color(0xF0182244)  // ~94% #182244
+val XpendDarkGlassSubtle = Color(0x0DFFFFFF)    // 5% white
+val XpendDarkGlassBorder = Color(0x478B5CF6)    // 28% #8B5CF6
+val XpendDarkGlassBorderStrong = Color(0x80A78BFA) // 50% #A78BFA
+val XpendDarkHeroStart = Color(0xEB231D4E)
+val XpendDarkHeroMid = Color(0xF00F1938)
+val XpendDarkHeroEnd = Color(0xE00E2634)
+val XpendDarkNavBg = Color(0xEB0A0F22)
+val XpendDarkInputBg = Color(0xD90B1126)
 
-val BrassTertiaryLight = Color(0xFFB4781E)
-val OnBrassTertiaryLight = Color(0xFFFFFFFF)
-val BrassContainerLight = Color(0xFFF9EBD2)
-val OnBrassTertiaryContainerLight = Color(0xFF472C04)
+val XpendDarkTextPrimary = Color(0xFFF8FAFC)
+val XpendDarkTextSecondary = Color(0xFF94A3B8)
+val XpendDarkTextMuted = Color(0xFF64748B)
 
-val CrimsonErrorLight = Color(0xFFC63D38)
-val OnCrimsonErrorLight = Color(0xFFFFFFFF)
-val CrimsonContainerLight = Color(0xFFFBE4E3)
-val OnCrimsonContainerLight = Color(0xFF5C1513)
+val XpendDarkMint = Color(0xFF10E584)
+val XpendDarkRose = Color(0xFFFB7185)
+val XpendDarkPurple = Color(0xFF8B5CF6)
+val XpendDarkCyan = Color(0xFF38BDF8)
+val XpendDarkAmber = Color(0xFFFBBF24)
 
-val AlabasterBackground = Color(0xFFF7F8F6)
-val CharcoalInk = Color(0xFF141B18)
-val PureLedgerWhite = Color(0xFFFFFFFF)
-val StoneSurfaceVariant = Color(0xFFECEFE9)
-val MutedSageText = Color(0xFF4F5E58)
-val HairlineOutlineLight = Color(0xFFD5DDD8)
-val StrongOutlineLight = Color(0xFF7B8983)
+// Light Theme Tokens
+val XpendLightCanvas = Color(0xFFF4F7FB)
+val XpendLightCanvasTop = Color(0xFFF8FAFC)
+val XpendLightCanvasBottom = Color(0xFFEEF2F9)
+val XpendLightGlassBg = Color(0xDBFFFFFF)       // ~86% white
+val XpendLightGlassElevated = Color(0xF7FFFFFF) // ~97% white
+val XpendLightGlassSubtle = Color(0x0C0F172A)   // ~4.5% slate
+val XpendLightGlassBorder = Color(0x336366F1)   // 20% indigo
+val XpendLightGlassBorderStrong = Color(0x617C3AED) // 38% violet
+val XpendLightHeroStart = Color(0xF5EDE9FE)
+val XpendLightHeroMid = Color(0xF0E0F2FE)
+val XpendLightHeroEnd = Color(0xE0D1FAE5)
+val XpendLightNavBg = Color(0xF0FFFFFF)
+val XpendLightInputBg = Color(0xF5F1F5F9)
 
-// Dark palette
-val EmeraldPrimaryDark = Color(0xFF4FD1A5)
-val OnEmeraldPrimaryDark = Color(0xFF043223)
-val EmeraldContainerDark = Color(0xFF114C39)
-val OnEmeraldContainerDark = Color(0xFFBCEFE0)
+val XpendLightTextPrimary = Color(0xFF0F172A)
+val XpendLightTextSecondary = Color(0xFF475569)
+val XpendLightTextMuted = Color(0xFF64748B)
 
-val SageSecondaryDark = Color(0xFF83C5AE)
-val OnSageSecondaryDark = Color(0xFF0C3125)
-val SageContainerDark = Color(0xFF1E3F34)
-val OnSageContainerDark = Color(0xFFCDE9DF)
+val XpendLightMint = Color(0xFF059669)
+val XpendLightRose = Color(0xFFE11D48)
+val XpendLightPurple = Color(0xFF7C3AED)
+val XpendLightCyan = Color(0xFF0284C7)
+val XpendLightAmber = Color(0xFFD97706)
 
-val BrassTertiaryDark = Color(0xFFEAB354)
-val OnBrassTertiaryDark = Color(0xFF3E2600)
-val BrassContainerDark = Color(0xFF583808)
-val OnBrassTertiaryContainerDark = Color(0xFFFBE0B0)
-
-val CrimsonErrorDark = Color(0xFFF28B82)
-val OnCrimsonErrorDark = Color(0xFF54110E)
-val CrimsonContainerDark = Color(0xFF6B1E1B)
-val OnCrimsonContainerDark = Color(0xFFFAD8D6)
-
-val ObsidianBackground = Color(0xFF0E1412)
-val WarmOffWhiteInk = Color(0xFFEDF2EF)
-val DarkCharcoalSurface = Color(0xFF141C19)
-val DarkSurfaceVariant = Color(0xFF222E29)
-val DarkMutedSageText = Color(0xFFA6B5AE)
-val HairlineOutlineDark = Color(0xFF2B3933)
-val StrongOutlineDark = Color(0xFF6C7B74)
-
-// Semantic status & chart palette
-val StatusHealthyLight = Color(0xFF127A56)
-val StatusWarningLight = Color(0xFFD97706)
-val StatusDangerLight = Color(0xFFC63D38)
-val StatusIncomeLight = Color(0xFF0D7C66)
-
-val StatusHealthyDark = Color(0xFF4FD1A5)
-val StatusWarningDark = Color(0xFFFBBF24)
-val StatusDangerDark = Color(0xFFF28B82)
-val StatusIncomeDark = Color(0xFF5EEAD4)
+// Shared Brand Gradients
+val XpendCtaViolet = Color(0xFF7C3AED)
+val XpendCtaIndigo = Color(0xFF6366F1)
+val XpendCtaBlue = Color(0xFF3B82F6)
+val XpendFabViolet = Color(0xFF8B5CF6)
+val XpendFabIndigo = Color(0xFF4F46E5)
 
 val CategoryChartPalette = listOf(
-    Color(0xFF0E5A43),
-    Color(0xFF2A9D8F),
-    Color(0xFFD97706),
+    Color(0xFF8B5CF6),
+    Color(0xFFF43F5E),
     Color(0xFF3B82F6),
-    Color(0xFFE76F51),
-    Color(0xFF7C3AED),
-    Color(0xFF0891B2),
-    Color(0xFFDB2777),
-    Color(0xFF65A30D),
-    Color(0xFF6366F1),
-    Color(0xFFB45309),
-    Color(0xFF475569)
+    Color(0xFF38BDF8),
+    Color(0xFF10E584),
+    Color(0xFFFBBF24),
+    Color(0xFFEC4899),
+    Color(0xFF6366F1)
 )
