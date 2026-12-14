@@ -67,6 +67,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -103,6 +104,7 @@ import com.example.data.DateUtils
 import com.example.data.FinanceDataSource
 import com.example.data.FinanceRepository
 import com.example.data.FinanceTransaction
+import com.example.data.XpendErrorMapper
 import com.example.data.XpendTxType
 import com.example.data.local.LocalFinanceDatabase
 import com.example.data.local.RoomFinanceDataSource
@@ -190,8 +192,11 @@ fun AppContent() {
     val storageMode by sessionStore.storageMode.collectAsStateWithLifecycle()
     val localSession by sessionStore.localSession.collectAsStateWithLifecycle()
     val themeMode by sessionStore.themeMode.collectAsStateWithLifecycle()
-    val roomDataSource = remember(context) {
-        RoomFinanceDataSource(LocalFinanceDatabase.getInstance(context).financeDao())
+    val roomDao = remember(context) {
+        LocalFinanceDatabase.getInstance(context).financeDao()
+    }
+    val roomDataSource = remember(roomDao) {
+        RoomFinanceDataSource(roomDao)
     }
 
     var currentGoogleUser by remember { mutableStateOf(Firebase.auth.currentUser) }
@@ -230,8 +235,8 @@ fun AppContent() {
             val uid = activeGoogleUser.uid
             key("cloud_$uid") {
                 val databaseId = context.getString(R.string.firestore_database_id)
-                val cloudRepo = remember(databaseId) {
-                    FinanceRepository(FirebaseFirestore.getInstance(databaseId))
+                val cloudRepo = remember(databaseId, roomDao) {
+                    FinanceRepository(FirebaseFirestore.getInstance(databaseId), localDao = roomDao)
                 }
                 XpendAuthenticatedRoot(
                     currentUserId = uid,
@@ -261,8 +266,8 @@ fun AppContent() {
             val uid = activeLocalSession.userId
             key("local_$uid") {
                 val databaseId = context.getString(R.string.firestore_database_id)
-                val cloudRepo = remember(databaseId) {
-                    FinanceRepository(FirebaseFirestore.getInstance(databaseId))
+                val cloudRepo = remember(databaseId, roomDao) {
+                    FinanceRepository(FirebaseFirestore.getInstance(databaseId), localDao = roomDao)
                 }
                 XpendAuthenticatedRoot(
                     currentUserId = uid,
@@ -286,7 +291,7 @@ fun AppContent() {
                                     val snapResult = roomDataSource.exportLocalSnapshot(uid)
                                     val snap = snapResult.getOrNull()
                                     if (snap == null) {
-                                        showMessage(snapResult.exceptionOrNull()?.localizedMessage ?: "Failed to read local vault")
+                                        showMessage(snapResult.exceptionOrNull()?.let { XpendErrorMapper.formatUserMessage(it, "read local vault") } ?: "Failed to read local vault")
                                         return@launch
                                     }
                                     cloudRepo.backupLocalSnapshot(snap)
@@ -294,7 +299,7 @@ fun AppContent() {
                                             showMessage("Backed up $count records to Google Cloud")
                                         }
                                         .onFailure { err ->
-                                            showMessage(err.localizedMessage ?: "Cloud backup failed")
+                                            showMessage(XpendErrorMapper.formatUserMessage(err, "back up to Google Cloud"))
                                         }
                                 }
                             },
@@ -317,11 +322,11 @@ fun AppContent() {
                                                     )
                                                 }
                                                 .onFailure { err ->
-                                                    showMessage(err.localizedMessage ?: "Local restore failed")
+                                                    showMessage(XpendErrorMapper.formatUserMessage(err, "restore backup locally"))
                                                 }
                                         }
                                         .onFailure { err ->
-                                            showMessage(err.localizedMessage ?: "Cloud fetch failed")
+                                            showMessage(XpendErrorMapper.formatUserMessage(err, "fetch cloud backup"))
                                         }
                                 }
                             },
@@ -458,7 +463,8 @@ private fun XpendAuthenticatedRoot(
             initialName = userProfile?.displayName?.ifBlank { initialAccountName } ?: initialAccountName,
             onCompleteOnboarding = { fullName, country, currencyCode, timezone, occupation, entryModes, aiConsent,
                                      selectedIncomes, salaryEmployer, salaryAmount, freelancePlatform, freelanceAmount,
-                                     accounts, primaryGoal, includeKamaiti, goldValue, loanRemaining, loadSampleTransactions ->
+                                     accounts, primaryGoal, includeKamaiti, goldValue, loanRemaining, loadSampleTransactions,
+                                     incomeStreams, wealthAssets ->
                 viewModel.completeOnboarding(
                     fullName = fullName,
                     country = country,
@@ -477,7 +483,9 @@ private fun XpendAuthenticatedRoot(
                     includeKamaiti = includeKamaiti,
                     goldValue = goldValue,
                     loanRemaining = loanRemaining,
-                    loadSampleTransactions = loadSampleTransactions
+                    loadSampleTransactions = loadSampleTransactions,
+                    incomeStreams = incomeStreams,
+                    wealthAssets = wealthAssets
                 ) {
                     showOnboardingWizard = false
                 }
@@ -552,6 +560,7 @@ private fun XpendMainShell(
         activeRoute = XpendRoute.HOME
     }
 
+    val currentRouteState by rememberUpdatedState(activeRoute)
     val snackbarHostState = remember { SnackbarHostState() }
     val showSnackbar: (String) -> Unit = remember(scope, snackbarHostState) {
         { msg -> scope.launch { snackbarHostState.showSnackbar(msg) } }
@@ -559,7 +568,9 @@ private fun XpendMainShell(
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
-            snackbarHostState.showSnackbar(message)
+            if (currentRouteState != XpendRoute.AI_CHAT && currentRouteState != XpendRoute.AI_VOICE) {
+                snackbarHostState.showSnackbar(message)
+            }
         }
     }
 
@@ -579,6 +590,7 @@ private fun XpendMainShell(
     val netWorth by viewModel.netWorth.collectAsStateWithLifecycle()
     val savingsGoals by viewModel.savingsGoals.collectAsStateWithLifecycle()
     val kamaitiGroup by viewModel.kamaitiGroup.collectAsStateWithLifecycle()
+    val wealthAssets by viewModel.wealthAssets.collectAsStateWithLifecycle()
     val recurringBills by viewModel.recurringBills.collectAsStateWithLifecycle()
     val financialStage by viewModel.financialStage.collectAsStateWithLifecycle()
     val auditSummary by viewModel.currentMonthAuditSummary.collectAsStateWithLifecycle()
@@ -593,7 +605,6 @@ private fun XpendMainShell(
 
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val xpendActivityFilter by viewModel.xpendActivityFilter.collectAsStateWithLifecycle()
-    val isGridView by viewModel.homeGridView.collectAsStateWithLifecycle()
     val isolatedCategoryName by viewModel.isolatedCategoryName.collectAsStateWithLifecycle()
 
     val auditCategoryName by viewModel.auditCategoryName.collectAsStateWithLifecycle()
@@ -627,7 +638,11 @@ private fun XpendMainShell(
                     modifier = Modifier.fillMaxSize(),
                     containerColor = Color.Transparent,
                     contentWindowInsets = WindowInsets.displayCutout,
-                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    snackbarHost = {
+                        if (!isAiScreen) {
+                            SnackbarHost(hostState = snackbarHostState)
+                        }
+                    },
                     topBar = {
                         if (!isAiScreen) {
                             Row(
@@ -671,7 +686,7 @@ private fun XpendMainShell(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.AutoAwesome,
-                                            contentDescription = "AI Assistant",
+                                            contentDescription = "Xpend Chat",
                                             tint = xc.purple
                                         )
                                     }
@@ -774,10 +789,8 @@ private fun XpendMainShell(
                                         primaryGoal = savingsGoals.firstOrNull(),
                                         currency = currency,
                                         financialStage = financialStage,
-                                        isGridView = isGridView,
                                         isolatedCategoryName = isolatedCategoryName,
                                         alertsCount = recurringBills.size,
-                                        onToggleGridView = viewModel::toggleHomeGridView,
                                         onToggleIsolateCategory = viewModel::toggleIsolateCategory,
                                         onPreviousMonth = viewModel::selectPreviousMonth,
                                         onNextMonth = viewModel::selectNextMonth,
@@ -923,6 +936,8 @@ private fun XpendMainShell(
                                         categories = activeCategories,
                                         currency = currency,
                                         onSendPrompt = viewModel::sendAiPrompt,
+                                        onRetryPrompt = viewModel::retryAiPrompt,
+                                        onParseOffline = { viewModel.parsePromptOfflineNow(it) },
                                         onUpdateDraft = viewModel::updatePendingAiDraft,
                                         onDiscardDraft = viewModel::discardPendingAiDraft,
                                         onConfirmDraft = {
@@ -959,6 +974,7 @@ private fun XpendMainShell(
                                         accounts = accounts,
                                         allTransactions = allTransactions,
                                         kamaitiGroup = kamaitiGroup,
+                                        wealthAssets = wealthAssets,
                                         currency = currency,
                                         languageCode = languageCode,
                                         monthlyTargetBudget = monthlyTarget,
@@ -967,7 +983,8 @@ private fun XpendMainShell(
                                             viewModel.updateProfileAndSettings(name, role, langCode, currCode, capPkr) {}
                                         },
                                         onSaveFinancialAccount = { acc -> viewModel.saveFinancialAccount(acc) },
-                                        onUpdateWealthAndDebt = { gold, loan -> viewModel.updateWealthAndDebt(gold, loan) },
+                                        onDeleteFinancialAccount = { id -> viewModel.deleteFinancialAccount(id) },
+                                        onUpdateWealthAndDebt = { gold, loan, assets -> viewModel.updateWealthAndDebt(gold, loan, assets) },
                                         onOpenTransferModal = {
                                             manualInitialType = XpendTxType.TRANSFER
                                             editingTx = null
@@ -1161,69 +1178,72 @@ private fun XpendIosBottomBar(
     onOpenAddSheet: () -> Unit
 ) {
     val xc = LocalXpendColors.current
-    Surface(
-        color = xc.navBg,
-        tonalElevation = 0.dp,
-        shadowElevation = 10.dp,
+    Box(
         modifier = Modifier.fillMaxWidth()
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(thickness = 0.6.dp, color = xc.glassBorder)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Left 2 tabs
-                listOf(BottomNavTab.HOME, BottomNavTab.ACTIVITY).forEach { tab ->
-                    IosTabItem(
-                        tab = tab,
-                        selected = isTabActive(tab, activeRoute),
-                        strings = strings,
-                        onClick = { onSelectTab(tab) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                // Center glowing "+" FAB slot (iOS docked command center CTA)
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.Center
+        Surface(
+            color = xc.navBg,
+            tonalElevation = 0.dp,
+            shadowElevation = 10.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 14.dp)
+                .align(Alignment.BottomCenter)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(thickness = 0.6.dp, color = xc.glassBorder)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceAround,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .offset(y = (-6).dp)
-                            .size(54.dp)
-                            .shadow(16.dp, CircleShape, ambientColor = XpendCtaViolet, spotColor = XpendCtaViolet)
-                            .clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(XpendCtaViolet, XpendCtaIndigo, XpendCtaBlue)))
-                            .clickable(onClick = onOpenAddSheet)
-                            .testTag("add_entry_fab"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = strings.addEntryTitle,
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                    listOf(BottomNavTab.HOME, BottomNavTab.ACTIVITY).forEach { tab ->
+                        IosTabItem(
+                            tab = tab,
+                            selected = isTabActive(tab, activeRoute),
+                            strings = strings,
+                            onClick = { onSelectTab(tab) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    // Reserved spacer slot for centered floating "+" CTA
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    listOf(BottomNavTab.AUDIT, BottomNavTab.PROFILE).forEach { tab ->
+                        IosTabItem(
+                            tab = tab,
+                            selected = isTabActive(tab, activeRoute),
+                            strings = strings,
+                            onClick = { onSelectTab(tab) },
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
-
-                // Right 2 tabs
-                listOf(BottomNavTab.AUDIT, BottomNavTab.PROFILE).forEach { tab ->
-                    IosTabItem(
-                        tab = tab,
-                        selected = isTabActive(tab, activeRoute),
-                        strings = strings,
-                        onClick = { onSelectTab(tab) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
             }
+        }
+
+        // Unclipped raised center glowing "+" FAB
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .size(54.dp)
+                .shadow(16.dp, CircleShape, ambientColor = XpendCtaViolet, spotColor = XpendCtaViolet)
+                .clip(CircleShape)
+                .background(Brush.linearGradient(listOf(XpendCtaViolet, XpendCtaIndigo, XpendCtaBlue)))
+                .clickable(onClick = onOpenAddSheet)
+                .testTag("add_entry_fab"),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = strings.addEntryTitle,
+                tint = Color.White,
+                modifier = Modifier.size(28.dp)
+            )
         }
     }
 }

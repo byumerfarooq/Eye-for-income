@@ -538,15 +538,20 @@ private fun GoalEditorDialog(
     var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
     var savedText by remember(existing) {
         mutableStateOf(
-            AuditEngine.convertFromPkr(existing?.savedAmount ?: 0.0, currency.code).toBigDecimal().stripTrailingZeros().toPlainString()
+            if (existing != null && existing.savedAmount > 0.0) {
+                AuditEngine.convertFromPkr(existing.savedAmount, currency.code).toBigDecimal().stripTrailingZeros().toPlainString()
+            } else ""
         )
     }
     var targetText by remember(existing) {
         mutableStateOf(
-            AuditEngine.convertFromPkr(existing?.targetAmount ?: 500000.0, currency.code).toBigDecimal().stripTrailingZeros().toPlainString()
+            if (existing != null && existing.targetAmount > 0.0) {
+                AuditEngine.convertFromPkr(existing.targetAmount, currency.code).toBigDecimal().stripTrailingZeros().toPlainString()
+            } else ""
         )
     }
-    var deadline by remember(existing) { mutableStateOf(existing?.deadline ?: "Dec 2027") }
+    var deadline by remember(existing) { mutableStateOf(existing?.deadline ?: "") }
+    var validationError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -556,8 +561,12 @@ private fun GoalEditorDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = {
+                        name = it
+                        validationError = null
+                    },
                     label = { Text("Goal Name") },
+                    placeholder = { Text("e.g. Emergency Fund", color = xc.textMuted) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -566,6 +575,7 @@ private fun GoalEditorDialog(
                     value = savedText,
                     onValueChange = { savedText = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     label = { Text("Saved (${currency.code})") },
+                    placeholder = { Text("0", color = xc.textMuted) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -573,8 +583,12 @@ private fun GoalEditorDialog(
                 )
                 OutlinedTextField(
                     value = targetText,
-                    onValueChange = { targetText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    onValueChange = {
+                        targetText = it.filter { ch -> ch.isDigit() || ch == '.' }
+                        validationError = null
+                    },
                     label = { Text("Target (${currency.code})") },
+                    placeholder = { Text("e.g. 500000", color = xc.textMuted) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -584,24 +598,39 @@ private fun GoalEditorDialog(
                     value = deadline,
                     onValueChange = { deadline = it },
                     label = { Text("Target Deadline") },
+                    placeholder = { Text("e.g. Dec 2027", color = xc.textMuted) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (validationError != null) {
+                    Text(validationError ?: "", fontSize = 11.sp, color = xc.rose)
+                }
             }
         },
         confirmButton = {
             Button(
                 onClick = {
+                    val trimmedName = name.trim()
+                    val parsedTarget = targetText.toDoubleOrNull() ?: 0.0
+                    if (trimmedName.isEmpty()) {
+                        validationError = "Enter a goal name."
+                        return@Button
+                    }
+                    if (parsedTarget <= 0.0) {
+                        validationError = "Enter a positive target amount."
+                        return@Button
+                    }
                     val savedPkr = AuditEngine.convertToPkr(savedText.toDoubleOrNull() ?: 0.0, currency.code)
-                    val targetPkr = AuditEngine.convertToPkr(targetText.toDoubleOrNull() ?: 100000.0, currency.code).coerceAtLeast(100.0)
+                    val targetPkr = AuditEngine.convertToPkr(parsedTarget, currency.code)
                     onSave(
                         SavingsGoal(
                             id = existing?.id ?: "goal-${UUID.randomUUID().toString().take(6)}",
-                            name = name.ifBlank { "Savings Goal" },
+                            name = trimmedName,
                             savedAmount = savedPkr,
                             targetAmount = targetPkr,
-                            deadline = deadline.ifBlank { "Dec 2027" }
+                            deadline = deadline.trim().ifBlank { "Flexible" },
+                            deadlineNote = existing?.deadlineNote.orEmpty()
                         )
                     )
                 }
@@ -622,11 +651,18 @@ private fun KamaitiEditorDialog(
 ) {
     val xc = LocalXpendColors.current
     var active by remember(existing) { mutableStateOf(existing.active) }
-    var groupName by remember(existing) { mutableStateOf(existing.groupName) }
-    var monthlyContrib by remember(existing) { mutableStateOf(AuditEngine.convertFromPkr(existing.monthlyContribution, currency.code).toInt().toString()) }
-    var paid by remember(existing) { mutableStateOf(existing.monthsPaid.toString()) }
-    var total by remember(existing) { mutableStateOf(existing.totalMonths.toString()) }
-    var payoutMonth by remember(existing) { mutableStateOf(existing.payoutMonth) }
+    var groupName by remember(existing) { mutableStateOf(if (existing.active) existing.groupName else "") }
+    var monthlyContrib by remember(existing) {
+        mutableStateOf(
+            if (existing.monthlyContribution > 0.0) {
+                AuditEngine.convertFromPkr(existing.monthlyContribution, currency.code)
+                    .toBigDecimal().stripTrailingZeros().toPlainString()
+            } else ""
+        )
+    }
+    var paid by remember(existing) { mutableStateOf(if (existing.monthsPaid > 0) existing.monthsPaid.toString() else "") }
+    var total by remember(existing) { mutableStateOf(if (existing.totalMonths > 0) existing.totalMonths.toString() else "") }
+    var payoutMonth by remember(existing) { mutableStateOf(if (existing.active) existing.payoutMonth else "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -642,6 +678,7 @@ private fun KamaitiEditorDialog(
                     value = groupName,
                     onValueChange = { groupName = it },
                     label = { Text("Pool Name") },
+                    placeholder = { Text("e.g. Family Kamaiti", color = xc.textMuted) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -650,6 +687,7 @@ private fun KamaitiEditorDialog(
                     value = monthlyContrib,
                     onValueChange = { monthlyContrib = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     label = { Text("Monthly Contribution (${currency.code})") },
+                    placeholder = { Text("0", color = xc.textMuted) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -660,6 +698,7 @@ private fun KamaitiEditorDialog(
                         value = paid,
                         onValueChange = { paid = it.filter { ch -> ch.isDigit() } },
                         label = { Text("Months Paid") },
+                        placeholder = { Text("0", color = xc.textMuted) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -669,6 +708,7 @@ private fun KamaitiEditorDialog(
                         value = total,
                         onValueChange = { total = it.filter { ch -> ch.isDigit() } },
                         label = { Text("Total Months") },
+                        placeholder = { Text("10", color = xc.textMuted) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -679,6 +719,7 @@ private fun KamaitiEditorDialog(
                     value = payoutMonth,
                     onValueChange = { payoutMonth = it },
                     label = { Text("Payout Turn / Month") },
+                    placeholder = { Text("e.g. Dec 2027", color = xc.textMuted) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -688,19 +729,19 @@ private fun KamaitiEditorDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val mContrib = AuditEngine.convertToPkr(monthlyContrib.toDoubleOrNull() ?: 20000.0, currency.code)
-                    val mPaid = (paid.toIntOrNull() ?: 6).coerceAtLeast(0)
+                    val mContrib = AuditEngine.convertToPkr(monthlyContrib.toDoubleOrNull() ?: 0.0, currency.code)
                     val mTotal = (total.toIntOrNull() ?: 10).coerceAtLeast(1)
+                    val mPaid = (paid.toIntOrNull() ?: 0).coerceIn(0, mTotal)
                     onSave(
                         existing.copy(
                             active = active,
-                            groupName = groupName.ifBlank { "Community Pool" },
+                            groupName = groupName.trim().ifBlank { "Community Pool" },
                             monthlyContribution = mContrib,
                             totalPool = mContrib * mTotal,
-                            monthsPaid = mPaid.coerceAtMost(mTotal),
+                            monthsPaid = mPaid,
                             totalMonths = mTotal,
-                            payoutMonth = payoutMonth.ifBlank { "TBD" },
-                            accruedReceivable = mContrib * mPaid.coerceAtMost(mTotal)
+                            payoutMonth = payoutMonth.trim().ifBlank { "TBD" },
+                            accruedReceivable = mContrib * mPaid
                         )
                     )
                 }

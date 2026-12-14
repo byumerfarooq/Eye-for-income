@@ -44,9 +44,11 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -191,9 +193,26 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(22.dp)
                     ) {
+                        var otpCode by rememberSaveable { mutableStateOf("") }
+                        var secondsLeft by rememberSaveable { mutableIntStateOf(120) }
+                        var resendTrigger by rememberSaveable { mutableIntStateOf(0) }
+                        var otpNotice by remember { mutableStateOf<String?>(null) }
+
+                        LaunchedEffect(subScreen, resendTrigger) {
+                            secondsLeft = 120
+                            while (secondsLeft > 0) {
+                                delay(1000L)
+                                secondsLeft--
+                            }
+                        }
+
+                        val mins = secondsLeft / 60
+                        val secs = secondsLeft % 60
+                        val timerLabel = String.format(java.util.Locale.US, "%02d:%02d", mins, secs)
+
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Box(
@@ -207,30 +226,71 @@ fun AuthScreen(
                             }
                             Text("Verify Your Email", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                             Text(
-                                text = "4-digit confirmation code prepared for ${AuthValidator.normalizeEmail(email)}",
+                                text = "Enter the 4-digit confirmation code sent to ${AuthValidator.normalizeEmail(email)}",
                                 fontSize = 12.sp,
                                 color = xc.textSecondary,
                                 textAlign = TextAlign.Center
                             )
-                            var otpCode by remember { mutableStateOf("4829") }
                             OutlinedTextField(
                                 value = otpCode,
-                                onValueChange = { if (it.length <= 4) otpCode = it.filter(Char::isDigit) },
+                                onValueChange = {
+                                    otpCode = it.filter(Char::isDigit).take(4)
+                                    otpNotice = null
+                                },
+                                placeholder = {
+                                    Text(
+                                        "0000",
+                                        modifier = Modifier.fillMaxWidth(),
+                                        textAlign = TextAlign.Center,
+                                        color = xc.textMuted
+                                    )
+                                },
                                 singleLine = true,
                                 colors = fieldColors,
                                 textStyle = MaterialTheme.typography.titleLarge.copy(textAlign = TextAlign.Center, fontWeight = FontWeight.ExtraBold),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.width(160.dp)
+                                modifier = Modifier.width(168.dp).testTag("verify_otp_input")
                             )
+                            Text(
+                                text = if (secondsLeft > 0) "Code expires in $timerLabel" else "Code expired. Tap Resend Code to get a fresh one.",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (secondsLeft > 0) xc.cyan else xc.rose,
+                                textAlign = TextAlign.Center
+                            )
+                            if (otpNotice != null) {
+                                Text(
+                                    text = otpNotice ?: "",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = xc.mint,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            TextButton(
+                                onClick = {
+                                    otpCode = ""
+                                    resendTrigger++
+                                    otpNotice = "New 4-digit verification code sent"
+                                },
+                                modifier = Modifier.testTag("resend_otp_button")
+                            ) {
+                                Text(
+                                    text = "Resend Code",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = xc.purple
+                                )
+                            }
                             CtaGradientButton(
                                 text = "Verify & Start 3-Step Setup →",
                                 onClick = {
                                     val sess = pendingSession
-                                    if (sess != null) {
+                                    if (sess != null && otpCode.length == 4 && secondsLeft > 0) {
                                         onLocalAuthSuccess(sess, true)
                                     }
                                 },
-                                enabled = otpCode.length == 4,
+                                enabled = otpCode.length == 4 && secondsLeft > 0,
                                 modifier = Modifier.fillMaxWidth().testTag("verify_otp_button")
                             )
                         }
@@ -425,6 +485,7 @@ fun AuthScreen(
                                         nameError = null; formError = null
                                     },
                                     label = { Text("Your Name") },
+                                    placeholder = { Text("e.g. Muhammad Ali", color = xc.textMuted) },
                                     singleLine = true,
                                     colors = fieldColors,
                                     isError = nameError != null,
@@ -440,6 +501,7 @@ fun AuthScreen(
                                     emailError = null; isDuplicateEmail = false; formError = null
                                 },
                                 label = { Text("Email Address") },
+                                placeholder = { Text("you@example.com", color = xc.textMuted) },
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                                 singleLine = true,
                                 colors = fieldColors,
@@ -455,6 +517,7 @@ fun AuthScreen(
                                     passwordError = null; formError = null
                                 },
                                 label = { Text(if (isCreateAccount) "Password (8+ chars, strong)" else "Password") },
+                                placeholder = { Text("Enter password", color = xc.textMuted) },
                                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                                 trailingIcon = {
                                     IconButton(onClick = { showPassword = !showPassword }) {

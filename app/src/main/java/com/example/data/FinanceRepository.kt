@@ -2,6 +2,13 @@ package com.example.data
 
 import android.content.Context
 import com.example.R
+import com.example.data.local.LocalFinanceDao
+import com.example.data.local.LocalFinanceDatabase
+import com.example.data.local.LocalFinancialAccountEntity
+import com.example.data.local.LocalKamaitiEntity
+import com.example.data.local.LocalProfileEntity
+import com.example.data.local.LocalRecurringBillEntity
+import com.example.data.local.LocalSavingsGoalEntity
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -11,22 +18,28 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class FinanceRepository(
     private val db: FirebaseFirestore,
-    private val auth: FirebaseAuth = Firebase.auth
+    private val auth: FirebaseAuth = Firebase.auth,
+    private val localDao: LocalFinanceDao? = null
 ) : FinanceDataSource {
     constructor(context: Context) : this(
-        FirebaseFirestore.getInstance(
+        db = FirebaseFirestore.getInstance(
             context.applicationContext.getString(R.string.firestore_database_id)
-        )
+        ),
+        auth = Firebase.auth,
+        localDao = LocalFinanceDatabase.getInstance(context.applicationContext).financeDao()
     )
 
     private fun requireUserId(): String {
@@ -43,22 +56,49 @@ class FinanceRepository(
         val uid = requireUserId()
         check(uid == userId) { "User mismatch" }
         val path = "users/$uid"
-        emitAll(
-            userDoc(uid).snapshots()
-                .map { snapshot ->
-                    if (!snapshot.exists()) null
-                    else {
-                        val raw = snapshot.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
-                        raw?.copy(
-                            onboardingCompleted = raw.onboardingCompleted || (raw.profileRole.isNotBlank() && raw.profileRole != "Pending")
-                        )
-                    }
+        val dao = localDao
+        val cloudFlow = userDoc(uid).snapshots()
+            .map { snapshot ->
+                if (!snapshot.exists()) null
+                else snapshot.toObject(UserProfile::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
+            }
+            .catch { error ->
+                handleFlowError(error, OperationType.GET, path, uid)
+                throw error
+            }
+
+        if (dao == null) {
+            emitAll(
+                cloudFlow.map { raw ->
+                    raw?.copy(
+                        onboardingCompleted = raw.onboardingCompleted || (raw.profileRole.isNotBlank() && raw.profileRole != "Pending")
+                    )
                 }
-                .catch { error ->
-                    handleFlowError(error, OperationType.GET, path, uid)
-                    throw error
+            )
+        } else {
+            emitAll(
+                combine(cloudFlow, dao.observeProfile(uid)) { raw, ext ->
+                    raw?.copy(
+                        country = ext?.country ?: raw.country,
+                        timezone = ext?.timezone ?: raw.timezone,
+                        aiConsent = ext?.aiConsent ?: raw.aiConsent,
+                        entryModesCsv = ext?.entryModesCsv ?: raw.entryModesCsv,
+                        incomeSourcesCsv = ext?.incomeSourcesCsv ?: raw.incomeSourcesCsv,
+                        monthlySalaryEstimate = ext?.monthlySalaryEstimate ?: raw.monthlySalaryEstimate,
+                        monthlyFreelanceEstimate = ext?.monthlyFreelanceEstimate ?: raw.monthlyFreelanceEstimate,
+                        salaryEmployer = ext?.salaryEmployer ?: raw.salaryEmployer,
+                        freelancePlatform = ext?.freelancePlatform ?: raw.freelancePlatform,
+                        goldValue = ext?.goldValue ?: raw.goldValue,
+                        loanRemaining = ext?.loanRemaining ?: raw.loanRemaining,
+                        incomeStreamsJson = ext?.incomeStreamsJson ?: raw.incomeStreamsJson,
+                        assetsJson = ext?.assetsJson ?: raw.assetsJson,
+                        onboardingCompleted = (ext?.onboardingCompleted == true) ||
+                            raw.onboardingCompleted ||
+                            (raw.profileRole.isNotBlank() && raw.profileRole != "Pending")
+                    )
                 }
-        )
+            )
+        }
     }
 
     override fun observeCategories(userId: String): Flow<List<FinanceCategory>> = flow {
@@ -96,10 +136,10 @@ class FinanceRepository(
         )
     }
 
-    private val localAccountsFlow = kotlinx.coroutines.flow.MutableStateFlow(StarterAccounts.defaults)
-    private val localGoalsFlow = kotlinx.coroutines.flow.MutableStateFlow(StarterAccounts.defaultGoals)
-    private val localKamaitiFlow = kotlinx.coroutines.flow.MutableStateFlow<KamaitiGroup?>(KamaitiGroup())
-    private val localBillsFlow = kotlinx.coroutines.flow.MutableStateFlow(StarterAccounts.defaultBills)
+    private val localAccountsFlow = kotlinx.coroutines.flow.MutableStateFlow(StarterAccounts.blankTemplates)
+    private val localGoalsFlow = kotlinx.coroutines.flow.MutableStateFlow<List<SavingsGoal>>(emptyList())
+    private val localKamaitiFlow = kotlinx.coroutines.flow.MutableStateFlow<KamaitiGroup?>(KamaitiGroup(active = false))
+    private val localBillsFlow = kotlinx.coroutines.flow.MutableStateFlow<List<RecurringBill>>(emptyList())
 
     override fun observeTransactionsForYear(userId: String, year: Int): Flow<List<FinanceTransaction>> = flow {
         val uid = requireUserId()
@@ -144,13 +184,64 @@ class FinanceRepository(
         )
     }
 
-    override fun observeFinancialAccounts(userId: String): Flow<List<FinancialAccount>> = localAccountsFlow
+    override fun observeFinancialAccounts(userId: String): Flow<List<FinancialAccount>> =
+        localDao?.observeFinancialAccounts(userId)?.map { list ->
+            list.map {
+                FinancialAccount(
+                    id = it.id,
+                    name = it.name,
+                    type = AccountType.fromRaw(it.type),
+                    openingBalance = it.openingBalance,
+                    colorHex = it.colorHex,
+                    enabled = it.enabled,
+                    sortOrder = it.sortOrder
+                )
+            }
+        } ?: localAccountsFlow
 
-    override fun observeSavingsGoals(userId: String): Flow<List<SavingsGoal>> = localGoalsFlow
+    override fun observeSavingsGoals(userId: String): Flow<List<SavingsGoal>> =
+        localDao?.observeSavingsGoals(userId)?.map { list ->
+            list.map {
+                SavingsGoal(
+                    id = it.id,
+                    name = it.name,
+                    savedAmount = it.savedAmount,
+                    targetAmount = it.targetAmount,
+                    deadline = it.deadline,
+                    deadlineNote = it.deadlineNote
+                )
+            }
+        } ?: localGoalsFlow
 
-    override fun observeKamaiti(userId: String): Flow<KamaitiGroup?> = localKamaitiFlow
+    override fun observeKamaiti(userId: String): Flow<KamaitiGroup?> =
+        localDao?.observeKamaiti(userId)?.map { entity ->
+            entity?.let {
+                KamaitiGroup(
+                    id = "kamaiti-default",
+                    active = it.active,
+                    groupName = it.groupName,
+                    monthlyContribution = it.monthlyContribution,
+                    totalPool = it.totalPool,
+                    monthsPaid = it.monthsPaid,
+                    totalMonths = it.totalMonths,
+                    payoutMonth = it.payoutMonth,
+                    accruedReceivable = it.accruedReceivable
+                )
+            }
+        } ?: localKamaitiFlow
 
-    override fun observeRecurringBills(userId: String): Flow<List<RecurringBill>> = localBillsFlow
+    override fun observeRecurringBills(userId: String): Flow<List<RecurringBill>> =
+        localDao?.observeRecurringBills(userId)?.map { list ->
+            list.map {
+                RecurringBill(
+                    id = it.id,
+                    name = it.name,
+                    amount = it.amount,
+                    dueLabel = it.dueLabel,
+                    accountName = it.accountName
+                )
+            }
+        } ?: localBillsFlow
 
     override suspend fun ensureUserInitialized(userId: String): Result<Unit> {
         var path = "users/$userId"
@@ -231,6 +322,49 @@ class FinanceRepository(
                     batch.commit().await()
                 }
             }
+
+            localDao?.let { dao ->
+                withContext(Dispatchers.IO) {
+                    val now = System.currentTimeMillis()
+                    if (dao.getProfileOnce(uid) == null) {
+                        val cloudRole = snapshot.getString("profileRole") ?: "Pending"
+                        dao.upsertProfile(
+                            LocalProfileEntity(
+                                userId = uid,
+                                displayName = snapshot.getString("displayName") ?: (auth.currentUser?.displayName?.take(50) ?: ""),
+                                profileRole = cloudRole,
+                                languageCode = snapshot.getString("languageCode") ?: "en",
+                                currencyCode = snapshot.getString("currencyCode") ?: "PKR",
+                                monthlyTargetBudget = snapshot.getDouble("monthlyTargetBudget") ?: 0.0,
+                                seededDefaults = true,
+                                onboardingCompleted = cloudRole.isNotBlank() && cloudRole != "Pending",
+                                createdAtMillis = now,
+                                updatedAtMillis = now
+                            )
+                        )
+                    }
+                    if (dao.getFinancialAccountsOnce(uid).isEmpty()) {
+                        dao.upsertFinancialAccounts(
+                            StarterAccounts.blankTemplates.map { it.toLocalEntity(uid) }
+                        )
+                    }
+                    if (dao.getKamaitiOnce(uid) == null) {
+                        dao.upsertKamaiti(
+                            KamaitiGroup(
+                                active = false,
+                                groupName = "",
+                                monthlyContribution = 0.0,
+                                totalPool = 0.0,
+                                monthsPaid = 0,
+                                totalMonths = 10,
+                                payoutMonth = "",
+                                accruedReceivable = 0.0
+                            ).toLocalEntity(uid)
+                        )
+                    }
+                }
+            }
+
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -259,23 +393,139 @@ class FinanceRepository(
         includeKamaiti: Boolean,
         goldValue: Double,
         loanRemaining: Double,
-        loadSampleTransactions: Boolean
+        loadSampleTransactions: Boolean,
+        incomeStreams: List<IncomeStreamEntry>,
+        wealthAssets: List<WealthAssetItem>,
+        monthlyTargetBudget: Double
     ): Result<Unit> {
-        updateProfileAndSettings(
-            userId = userId,
-            displayName = fullName,
-            profileRole = occupation,
-            languageCode = "en",
-            currencyCode = currencyCode,
-            monthlyTargetBudget = 99000.0
-        )
-        localAccountsFlow.value = accounts.ifEmpty { StarterAccounts.defaults }
-        localGoalsFlow.value = listOf(primaryGoal) + StarterAccounts.defaultGoals.drop(1)
-        localKamaitiFlow.value = KamaitiGroup(active = includeKamaiti)
-        if (loadSampleTransactions) {
-            loadSampleDataset(userId)
+        return try {
+            val uid = requireUserId()
+            check(uid == userId)
+            val effectiveStreams = incomeStreams.ifEmpty {
+                buildList {
+                    if (selectedIncomes.contains("Salary") || salaryAmount > 0.0) {
+                        add(IncomeStreamEntry("Salary", salaryEmployer.trim(), salaryAmount.coerceAtLeast(0.0)))
+                    }
+                    if (selectedIncomes.contains("Freelancing") || freelanceAmount > 0.0) {
+                        add(IncomeStreamEntry("Freelancing", freelancePlatform.trim(), freelanceAmount.coerceAtLeast(0.0)))
+                    }
+                }
+            }
+            val totalIncomeEst = effectiveStreams.sumOf { it.monthlyAmount }
+            val resolvedBudget = when {
+                monthlyTargetBudget > 0.0 -> monthlyTargetBudget
+                totalIncomeEst > 0.0 -> (totalIncomeEst * 0.65).coerceAtLeast(1000.0)
+                else -> 50000.0
+            }
+
+            val profileUpdate = updateProfileAndSettings(
+                userId = uid,
+                displayName = fullName,
+                profileRole = occupation.ifBlank { "Salaried Professional" },
+                languageCode = "en",
+                currencyCode = currencyCode,
+                monthlyTargetBudget = resolvedBudget
+            )
+            if (profileUpdate.isFailure) return profileUpdate
+
+            val safeAccounts = accounts.ifEmpty { StarterAccounts.blankTemplates }
+            localAccountsFlow.value = safeAccounts
+            localGoalsFlow.value = if (primaryGoal.name.isNotBlank() || primaryGoal.targetAmount > 0.0) {
+                listOf(primaryGoal)
+            } else {
+                emptyList()
+            }
+            val nextKamaiti = KamaitiGroup(active = includeKamaiti)
+            localKamaitiFlow.value = nextKamaiti
+
+            localDao?.let { dao ->
+                withContext(Dispatchers.IO) {
+                    val now = System.currentTimeMillis()
+                    val existing = dao.getProfileOnce(uid)
+                    dao.upsertProfile(
+                        LocalProfileEntity(
+                            userId = uid,
+                            displayName = fullName.trim().take(50).ifEmpty { existing?.displayName ?: "xpend User" },
+                            profileRole = occupation.trim().take(40).ifEmpty { "Salaried Professional" },
+                            languageCode = existing?.languageCode ?: "en",
+                            currencyCode = CurrencyOption.fromCode(currencyCode).code,
+                            monthlyTargetBudget = resolvedBudget,
+                            seededDefaults = true,
+                            country = country.trim().take(40).ifEmpty { "Pakistan" },
+                            timezone = timezone.trim().take(40).ifEmpty { "Asia/Karachi" },
+                            aiConsent = aiConsent,
+                            entryModesCsv = entryModes.joinToString(",").ifEmpty { "Manual" },
+                            incomeSourcesCsv = selectedIncomes.joinToString(","),
+                            monthlySalaryEstimate = salaryAmount.coerceAtLeast(0.0),
+                            monthlyFreelanceEstimate = freelanceAmount.coerceAtLeast(0.0),
+                            salaryEmployer = salaryEmployer.trim().take(60),
+                            freelancePlatform = freelancePlatform.trim().take(60),
+                            goldValue = goldValue.coerceAtLeast(0.0),
+                            loanRemaining = loanRemaining.coerceAtLeast(0.0),
+                            incomeStreamsJson = XpendJsonCodec.encodeIncomeStreams(effectiveStreams),
+                            assetsJson = XpendJsonCodec.encodeWealthAssets(wealthAssets),
+                            onboardingCompleted = true,
+                            createdAtMillis = existing?.createdAtMillis ?: now,
+                            updatedAtMillis = now
+                        )
+                    )
+                    dao.deleteAllFinancialAccounts(uid)
+                    dao.upsertFinancialAccounts(safeAccounts.map { it.toLocalEntity(uid) })
+                    dao.deleteAllSavingsGoals(uid)
+                    if (primaryGoal.name.isNotBlank() || primaryGoal.targetAmount > 0.0) {
+                        dao.upsertSavingsGoal(primaryGoal.toLocalEntity(uid))
+                    }
+                    dao.upsertKamaiti(nextKamaiti.toLocalEntity(uid))
+                }
+            }
+
+            if (loadSampleTransactions) {
+                loadSampleDataset(uid)
+            } else {
+                val positiveStreams = effectiveStreams.filter { it.monthlyAmount > 0.0 }
+                if (positiveStreams.isNotEmpty()) {
+                    val currentKey = YearMonthKey.current()
+                    val currentYm = currentKey.formatted()
+                    val noonMillis = DateUtils.normalizeToLocalNoon(System.currentTimeMillis())
+                    val batch = db.batch()
+                    positiveStreams.forEachIndexed { idx, stream ->
+                        val catId = when (stream.type) {
+                            "Salary" -> "cat_salary"
+                            "Freelancing" -> "cat_freelance"
+                            "Business" -> "cat_business"
+                            else -> "cat_other_income"
+                        }
+                        val labelTitle = stream.label.ifBlank { stream.type }
+                        val noteText = "$labelTitle (${stream.type})".take(160)
+                        val docId = "tx_onb_${idx + 1}_${UUID.randomUUID().toString().replace("-", "").take(12)}"
+                        batch.set(
+                            transactionsCol(uid).document(docId),
+                            mapOf(
+                                "amount" to stream.monthlyAmount.coerceIn(0.01, 1_000_000_000.0),
+                                "type" to EntryType.INCOME.name,
+                                "categoryId" to catId,
+                                "dateMillis" to noonMillis,
+                                "yearMonth" to currentYm,
+                                "year" to currentKey.year.toLong(),
+                                "paymentMethod" to PaymentMethod.BANK.name,
+                                "note" to noteText,
+                                "recurring" to (stream.type == "Salary"),
+                                "loan" to false,
+                                "createdAt" to FieldValue.serverTimestamp(),
+                                "updatedAt" to FieldValue.serverTimestamp()
+                            )
+                        )
+                    }
+                    batch.commit().await()
+                }
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, "users/$userId")
+            Result.failure(e)
         }
-        return Result.success(Unit)
     }
 
     override suspend fun loadSampleDataset(userId: String): Result<Int> {
@@ -310,6 +560,18 @@ class FinanceRepository(
                 }
                 batch.commit().await()
             }
+            localAccountsFlow.value = StarterAccounts.defaults
+            localGoalsFlow.value = StarterAccounts.defaultGoals
+            localKamaitiFlow.value = KamaitiGroup(active = true)
+            localBillsFlow.value = StarterAccounts.defaultBills
+            localDao?.let { dao ->
+                withContext(Dispatchers.IO) {
+                    dao.upsertFinancialAccounts(StarterAccounts.defaults.map { it.toLocalEntity(uid) })
+                    dao.upsertSavingsGoals(StarterAccounts.defaultGoals.map { it.toLocalEntity(uid) })
+                    dao.upsertKamaiti(KamaitiGroup(active = true).toLocalEntity(uid))
+                    dao.upsertRecurringBills(StarterAccounts.defaultBills.map { it.toLocalEntity(uid) })
+                }
+            }
             Result.success(sampleTxs.size)
         } catch (e: CancellationException) {
             throw e
@@ -322,45 +584,112 @@ class FinanceRepository(
     override suspend fun updateWealthAndDebt(
         userId: String,
         goldValue: Double,
-        loanRemaining: Double
-    ): Result<Unit> = Result.success(Unit)
+        loanRemaining: Double,
+        assets: List<WealthAssetItem>?
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val uid = requireUserId()
+            check(uid == userId)
+            localDao?.let { dao ->
+                val existing = dao.getProfileOnce(uid)
+                if (existing != null) {
+                    dao.upsertProfile(
+                        existing.copy(
+                            goldValue = goldValue.coerceAtLeast(0.0),
+                            loanRemaining = loanRemaining.coerceAtLeast(0.0),
+                            assetsJson = assets?.let { XpendJsonCodec.encodeWealthAssets(it) } ?: existing.assetsJson,
+                            updatedAtMillis = System.currentTimeMillis()
+                        )
+                    )
+                }
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 
     override suspend fun saveFinancialAccount(
         userId: String,
         account: FinancialAccount
-    ): Result<Unit> {
-        val current = localAccountsFlow.value.toMutableList()
-        val idx = current.indexOfFirst { it.id == account.id }
-        if (idx >= 0) current[idx] = account else current.add(account)
-        localAccountsFlow.value = current
-        return Result.success(Unit)
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val current = localAccountsFlow.value.toMutableList()
+            val idx = current.indexOfFirst { it.id == account.id }
+            if (idx >= 0) current[idx] = account else current.add(account)
+            localAccountsFlow.value = current
+            localDao?.upsertFinancialAccount(account.toLocalEntity(userId))
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteFinancialAccount(
+        userId: String,
+        accountId: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            localAccountsFlow.value = localAccountsFlow.value.filterNot { it.id == accountId }
+            localDao?.deleteFinancialAccount(userId, accountId)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     override suspend fun saveSavingsGoal(
         userId: String,
         goal: SavingsGoal
-    ): Result<Unit> {
-        val current = localGoalsFlow.value.toMutableList()
-        val idx = current.indexOfFirst { it.id == goal.id }
-        if (idx >= 0) current[idx] = goal else current.add(goal)
-        localGoalsFlow.value = current
-        return Result.success(Unit)
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val current = localGoalsFlow.value.toMutableList()
+            val idx = current.indexOfFirst { it.id == goal.id }
+            if (idx >= 0) current[idx] = goal else current.add(goal)
+            localGoalsFlow.value = current
+            localDao?.upsertSavingsGoal(goal.toLocalEntity(userId))
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     override suspend fun deleteSavingsGoal(
         userId: String,
         goalId: String
-    ): Result<Unit> {
-        localGoalsFlow.value = localGoalsFlow.value.filterNot { it.id == goalId }
-        return Result.success(Unit)
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            localGoalsFlow.value = localGoalsFlow.value.filterNot { it.id == goalId }
+            localDao?.deleteSavingsGoal(userId, goalId)
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     override suspend fun saveKamaiti(
         userId: String,
         kamaiti: KamaitiGroup
-    ): Result<Unit> {
-        localKamaitiFlow.value = kamaiti
-        return Result.success(Unit)
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            localKamaitiFlow.value = kamaiti
+            localDao?.upsertKamaiti(kamaiti.toLocalEntity(userId))
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
     }
 
     override suspend fun updateCurrencyAndTarget(
@@ -1048,4 +1377,46 @@ class FinanceRepository(
             handleFirestoreError(exceptionToLog, operationType, path)
         }
     }
+
+    private fun FinancialAccount.toLocalEntity(userId: String) = LocalFinancialAccountEntity(
+        id = id,
+        userId = userId,
+        name = name,
+        type = type.name,
+        openingBalance = openingBalance,
+        colorHex = colorHex,
+        enabled = enabled,
+        sortOrder = sortOrder
+    )
+
+    private fun SavingsGoal.toLocalEntity(userId: String) = LocalSavingsGoalEntity(
+        id = id,
+        userId = userId,
+        name = name,
+        savedAmount = savedAmount,
+        targetAmount = targetAmount,
+        deadline = deadline,
+        deadlineNote = deadlineNote
+    )
+
+    private fun KamaitiGroup.toLocalEntity(userId: String) = LocalKamaitiEntity(
+        userId = userId,
+        active = active,
+        groupName = groupName,
+        monthlyContribution = monthlyContribution,
+        totalPool = totalPool,
+        monthsPaid = monthsPaid,
+        totalMonths = totalMonths,
+        payoutMonth = payoutMonth,
+        accruedReceivable = accruedReceivable
+    )
+
+    private fun RecurringBill.toLocalEntity(userId: String) = LocalRecurringBillEntity(
+        id = id,
+        userId = userId,
+        name = name,
+        amount = amount,
+        dueLabel = dueLabel,
+        accountName = accountName
+    )
 }

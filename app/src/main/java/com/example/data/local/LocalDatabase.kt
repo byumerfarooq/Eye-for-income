@@ -40,14 +40,16 @@ data class LocalProfileEntity(
     val country: String = "Pakistan",
     val timezone: String = "Asia/Karachi",
     val aiConsent: Boolean = true,
-    val entryModesCsv: String = "Manual,AI Chat,AI Voice",
-    val incomeSourcesCsv: String = "Salary,Freelancing",
-    val monthlySalaryEstimate: Double = 185000.0,
-    val monthlyFreelanceEstimate: Double = 65000.0,
-    val salaryEmployer: String = "Systems Limited",
-    val freelancePlatform: String = "Global Client Retainer",
-    val goldValue: Double = 195000.0,
-    val loanRemaining: Double = 75000.0,
+    val entryModesCsv: String = "Manual,Xpend Chat,Xpend Voice",
+    val incomeSourcesCsv: String = "",
+    val monthlySalaryEstimate: Double = 0.0,
+    val monthlyFreelanceEstimate: Double = 0.0,
+    val salaryEmployer: String = "",
+    val freelancePlatform: String = "",
+    val goldValue: Double = 0.0,
+    val loanRemaining: Double = 0.0,
+    val incomeStreamsJson: String = "[]",
+    val assetsJson: String = "[]",
     val onboardingCompleted: Boolean = false,
     val createdAtMillis: Long,
     val updatedAtMillis: Long
@@ -144,7 +146,8 @@ data class LocalSavingsGoalEntity(
     val name: String,
     val savedAmount: Double,
     val targetAmount: Double,
-    val deadline: String
+    val deadline: String,
+    val deadlineNote: String = ""
 )
 
 @Entity(tableName = "local_kamaiti")
@@ -307,6 +310,9 @@ interface LocalFinanceDao {
     @Query("DELETE FROM local_financial_accounts WHERE userId = :userId")
     suspend fun deleteAllFinancialAccounts(userId: String)
 
+    @Query("DELETE FROM local_financial_accounts WHERE userId = :userId AND id = :accountId")
+    suspend fun deleteFinancialAccount(userId: String, accountId: String)
+
     // Savings Goals
     @Query("SELECT * FROM local_savings_goals WHERE userId = :userId")
     fun observeSavingsGoals(userId: String): Flow<List<LocalSavingsGoalEntity>>
@@ -322,6 +328,9 @@ interface LocalFinanceDao {
 
     @Query("DELETE FROM local_savings_goals WHERE userId = :userId AND id = :goalId")
     suspend fun deleteSavingsGoal(userId: String, goalId: String)
+
+    @Query("DELETE FROM local_savings_goals WHERE userId = :userId")
+    suspend fun deleteAllSavingsGoals(userId: String)
 
     // Kamaiti
     @Query("SELECT * FROM local_kamaiti WHERE userId = :userId LIMIT 1")
@@ -356,7 +365,7 @@ interface LocalFinanceDao {
         LocalKamaitiEntity::class,
         LocalRecurringBillEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class LocalFinanceDatabase : RoomDatabase() {
@@ -442,6 +451,14 @@ abstract class LocalFinanceDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN incomeStreamsJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE local_profiles ADD COLUMN assetsJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE local_savings_goals ADD COLUMN deadlineNote TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         @Volatile
         private var INSTANCE: LocalFinanceDatabase? = null
 
@@ -452,7 +469,7 @@ abstract class LocalFinanceDatabase : RoomDatabase() {
                     LocalFinanceDatabase::class.java,
                     "eye_for_income_local.db"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
                     .also { INSTANCE = it }

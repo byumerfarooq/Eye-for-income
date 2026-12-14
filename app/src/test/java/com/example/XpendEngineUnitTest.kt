@@ -10,7 +10,12 @@ import com.example.data.EntryType
 import com.example.data.FinanceCategory
 import com.example.data.FinanceTransaction
 import com.example.data.FinancialAccount
+import com.example.data.IncomeStreamEntry
+import com.example.data.KamaitiGroup
 import com.example.data.TxStatus
+import com.example.data.WealthAssetItem
+import com.example.data.XpendErrorMapper
+import com.example.data.XpendJsonCodec
 import com.example.data.XpendTxType
 import com.example.data.YearMonthKey
 import org.junit.Assert.assertEquals
@@ -19,6 +24,8 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 
 class XpendEngineUnitTest {
 
@@ -160,5 +167,43 @@ class XpendEngineUnitTest {
         assertEquals(XpendTxType.INCOME, firestoreIncome.resolvedXpendType())
         assertEquals("Salary", firestoreIncome.resolvedCategoryName(emptyMap()))
         assertEquals(185000.0, AuditEngine.summarizeTransactions(listOf(firestoreIncome)).income, 0.01)
+    }
+
+    @Test
+    fun `xpend error mapper classifies app check timeout network and validation cleanly`() {
+        val appCheckErr = XpendErrorMapper.mapAiError(IllegalStateException("Firebase App Check token is invalid (403)"))
+        assertTrue(appCheckErr.isAppCheckIssue)
+        assertTrue(appCheckErr.isRetryable)
+        assertFalse(appCheckErr.userMessage.contains("403"))
+
+        val timeoutErr = XpendErrorMapper.mapAiError(SocketTimeoutException("Read timed out"))
+        assertFalse(timeoutErr.isAppCheckIssue)
+        assertTrue(timeoutErr.isRetryable)
+        assertTrue(timeoutErr.title.contains("Timed Out"))
+
+        val networkErr = XpendErrorMapper.mapAiError(UnknownHostException("Unable to resolve host"))
+        assertTrue(networkErr.isRetryable)
+        assertTrue(networkErr.title.contains("Internet"))
+
+        val validationErr = XpendErrorMapper.mapAiError(IllegalArgumentException("Please describe a transaction."))
+        assertFalse(validationErr.isRetryable)
+        assertEquals("Please describe a transaction.", validationErr.userMessage)
+    }
+
+    @Test
+    fun `audit engine computes net worth including extra wealth assets`() {
+        val assets = listOf(
+            WealthAssetItem(id = "a1", name = "PSX Portfolio", category = "Stocks", valuePkr = 250000.0),
+            WealthAssetItem(id = "a2", name = "ETH Wallet", category = "Crypto", valuePkr = 75000.0)
+        )
+        val netWorth = AuditEngine.computeNetWorth(
+            accounts = listOf(FinancialAccount("acc-1", "Bank", AccountType.BANK, 100000.0, 0xFF10E584L)),
+            allTransactions = emptyList(),
+            goldValue = 50000.0,
+            kamaiti = KamaitiGroup(active = true, accruedReceivable = 20000.0),
+            loanRemaining = 40000.0,
+            extraAssetsValue = assets.sumOf { it.valuePkr }
+        )
+        assertEquals(455000.0, netWorth, 0.01)
     }
 }

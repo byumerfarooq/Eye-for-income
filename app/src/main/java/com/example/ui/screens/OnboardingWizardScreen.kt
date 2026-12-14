@@ -1,7 +1,7 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,25 +28,37 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,7 +67,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -67,14 +78,36 @@ import com.example.data.AccountType
 import com.example.data.AuditEngine
 import com.example.data.CurrencyOption
 import com.example.data.FinancialAccount
+import com.example.data.IncomeStreamEntry
 import com.example.data.SavingsGoal
+import com.example.data.StarterAccounts
+import com.example.data.WealthAssetItem
 import com.example.ui.components.CtaGradientButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.HeroBalanceCard
 import com.example.ui.components.XpendAmbientCanvas
 import com.example.ui.theme.LedgerTypography
 import com.example.ui.theme.LocalXpendColors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
+
+private data class OnboardingAccountDraft(
+    val id: String,
+    val name: String,
+    val type: AccountType,
+    val colorHex: Long,
+    val enabled: Boolean,
+    val balanceText: String
+)
+
+private data class OnboardingAssetDraft(
+    val id: String,
+    val name: String,
+    val category: String,
+    val valueText: String
+)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -98,7 +131,9 @@ fun OnboardingWizardScreen(
         includeKamaiti: Boolean,
         goldValue: Double,
         loanRemaining: Double,
-        loadSampleTransactions: Boolean
+        loadSampleTransactions: Boolean,
+        incomeStreams: List<IncomeStreamEntry>,
+        wealthAssets: List<WealthAssetItem>
     ) -> Unit
 ) {
     val xc = LocalXpendColors.current
@@ -108,40 +143,56 @@ fun OnboardingWizardScreen(
 
     var step by rememberSaveable { mutableIntStateOf(1) }
 
-    // Step 1
-    var fullName by rememberSaveable { mutableStateOf(initialName.ifBlank { "Ahsan Raza" }) }
+    // Step 1 — Empty defaults with clean placeholders
+    val cleanInitial = initialName.takeIf { it.isNotBlank() && it != "xpend User" } ?: ""
+    var fullName by rememberSaveable { mutableStateOf(cleanInitial) }
     var country by rememberSaveable { mutableStateOf("Pakistan") }
     var currencyCode by rememberSaveable { mutableStateOf("PKR") }
     var timezone by rememberSaveable { mutableStateOf("Asia/Karachi") }
     var occupation by rememberSaveable { mutableStateOf("Salaried Professional") }
     var aiConsent by rememberSaveable { mutableStateOf(true) }
-    val entryModes = remember { mutableStateListOf("Manual", "AI Chat", "AI Voice") }
+    val entryModes = remember { mutableStateListOf("Manual", "Xpend Chat", "Xpend Voice") }
 
-    // Step 2
-    val selectedIncomes = remember { mutableStateListOf("Salary", "Freelancing") }
-    var salaryEmployer by rememberSaveable { mutableStateOf("Systems Limited") }
-    var salaryAmountText by rememberSaveable { mutableStateOf("185000") }
-    var freelancePlatform by rememberSaveable { mutableStateOf("Global Client Retainer") }
-    var freelanceAmountText by rememberSaveable { mutableStateOf("65000") }
+    // Step 2 — Dynamic income streams (all 5 chips editable) + Dynamic Liquid Accounts
+    val incomeSourceTypes = remember { listOf("Salary", "Freelancing", "Business", "Rental", "Pocket Money") }
+    val selectedIncomes = remember { mutableStateListOf<String>() }
+    val incomeLabels = remember { mutableStateMapOf<String, String>() }
+    val incomeAmounts = remember { mutableStateMapOf<String, String>() }
 
-    var meezanEnabled by rememberSaveable { mutableStateOf(true) }
-    var meezanBalText by rememberSaveable { mutableStateOf("165000") }
-    var sadapayEnabled by rememberSaveable { mutableStateOf(true) }
-    var sadapayBalText by rememberSaveable { mutableStateOf("42500") }
-    var cashEnabled by rememberSaveable { mutableStateOf(true) }
-    var cashBalText by rememberSaveable { mutableStateOf("18000") }
-    var savingsEnabled by rememberSaveable { mutableStateOf(true) }
-    var savingsBalText by rememberSaveable { mutableStateOf("110000") }
+    val accountsList = remember {
+        mutableStateListOf(
+            *StarterAccounts.blankTemplates.map { acc ->
+                OnboardingAccountDraft(
+                    id = acc.id,
+                    name = acc.name,
+                    type = acc.type,
+                    colorHex = acc.colorHex,
+                    enabled = true,
+                    balanceText = ""
+                )
+            }.toTypedArray()
+        )
+    }
 
-    // Step 3
-    var goalName by rememberSaveable { mutableStateOf("Emergency Reserve (6 Months)") }
-    var goalSavedText by rememberSaveable { mutableStateOf("340000") }
-    var goalTargetText by rememberSaveable { mutableStateOf("500000") }
-    var goalDeadline by rememberSaveable { mutableStateOf("Jun 2027") }
-    var includeKamaiti by rememberSaveable { mutableStateOf(true) }
-    var goldValueText by rememberSaveable { mutableStateOf("195000") }
-    var loanRemainingText by rememberSaveable { mutableStateOf("75000") }
-    var loadSampleTransactions by rememberSaveable { mutableStateOf(true) }
+    var showAccountEditor by remember { mutableStateOf(false) }
+    var editingAccountIndex by remember { mutableIntStateOf(-1) }
+
+    // Step 3 — Primary Goal + DatePicker + Collapsible Assets & Liabilities
+    var goalName by rememberSaveable { mutableStateOf("") }
+    var goalSavedText by rememberSaveable { mutableStateOf("") }
+    var goalTargetText by rememberSaveable { mutableStateOf("") }
+    var goalDeadline by rememberSaveable { mutableStateOf("") }
+    var goalDeadlineNote by rememberSaveable { mutableStateOf("") }
+    var showDatePicker by remember { mutableStateOf(false) }
+
+    var trackAssetsAndPools by rememberSaveable { mutableStateOf(false) }
+    var includeKamaiti by rememberSaveable { mutableStateOf(false) }
+    var loanRemainingText by rememberSaveable { mutableStateOf("") }
+    val wealthAssetsList = remember { mutableStateListOf<OnboardingAssetDraft>() }
+    var showAssetEditor by remember { mutableStateOf(false) }
+    var editingAssetIndex by remember { mutableIntStateOf(-1) }
+
+    var loadSampleTransactions by rememberSaveable { mutableStateOf(false) }
 
     var countryExpanded by remember { mutableStateOf(false) }
     var currencyExpanded by remember { mutableStateOf(false) }
@@ -169,20 +220,12 @@ fun OnboardingWizardScreen(
 
     val currency = remember(currencyCode) { CurrencyOption.fromCode(currencyCode) }
 
-    val liquidTotalPkr = remember(
-        meezanEnabled, meezanBalText, sadapayEnabled, sadapayBalText,
-        cashEnabled, cashBalText, savingsEnabled, savingsBalText, currencyCode
-    ) {
-        val m = if (meezanEnabled) AuditEngine.convertToPkr(meezanBalText.toDoubleOrNull() ?: 0.0, currencyCode) else 0.0
-        val s = if (sadapayEnabled) AuditEngine.convertToPkr(sadapayBalText.toDoubleOrNull() ?: 0.0, currencyCode) else 0.0
-        val c = if (cashEnabled) AuditEngine.convertToPkr(cashBalText.toDoubleOrNull() ?: 0.0, currencyCode) else 0.0
-        val sv = if (savingsEnabled) AuditEngine.convertToPkr(savingsBalText.toDoubleOrNull() ?: 0.0, currencyCode) else 0.0
-        m + s + c + sv
-    }
-    val estMonthlyIncomePkr = remember(selectedIncomes.toList(), salaryAmountText, freelanceAmountText, currencyCode) {
-        val sal = if ("Salary" in selectedIncomes) AuditEngine.convertToPkr(salaryAmountText.toDoubleOrNull() ?: 0.0, currencyCode) else 0.0
-        val fl = if ("Freelancing" in selectedIncomes) AuditEngine.convertToPkr(freelanceAmountText.toDoubleOrNull() ?: 0.0, currencyCode) else 0.0
-        sal + fl
+    val liquidTotalPkr = accountsList
+        .filter { it.enabled }
+        .sumOf { AuditEngine.convertToPkr(it.balanceText.toDoubleOrNull() ?: 0.0, currencyCode) }
+
+    val estMonthlyIncomePkr = selectedIncomes.sumOf { src ->
+        AuditEngine.convertToPkr(incomeAmounts[src]?.toDoubleOrNull() ?: 0.0, currencyCode)
     }
 
     XpendAmbientCanvas {
@@ -261,6 +304,7 @@ fun OnboardingWizardScreen(
                                     value = fullName,
                                     onValueChange = { fullName = it.take(40) },
                                     label = { Text("Full Name") },
+                                    placeholder = { Text("e.g. Muhammad Ali", color = xc.textMuted) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(14.dp),
                                     colors = fieldColors,
@@ -376,7 +420,7 @@ fun OnboardingWizardScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    listOf("Manual", "AI Chat", "AI Voice").forEach { mode ->
+                                    listOf("Manual", "Xpend Chat", "Xpend Voice").forEach { mode ->
                                         val checked = mode in entryModes
                                         FilterChip(
                                             selected = checked,
@@ -399,9 +443,9 @@ fun OnboardingWizardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                        Text("Gemini AI Draft Parsing", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
+                                        Text("Xpend Smart Draft Parsing", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
                                         Text(
-                                            "AI parses chat/voice into reviewable drafts; you always confirm before posting.",
+                                            "Xpend parses chat & voice into reviewable drafts; you always confirm before posting.",
                                             fontSize = 10.5.sp,
                                             color = xc.textSecondary
                                         )
@@ -423,26 +467,40 @@ fun OnboardingWizardScreen(
                     }
 
                     2 -> {
-                        Text(
-                            text = "Income streams & liquid wallets",
-                            fontSize = 21.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = xc.textPrimary
-                        )
-                        Text(
-                            text = "Select recurring cashflows and opening balances for accurate tracking.",
-                            fontSize = 12.sp,
-                            color = xc.textSecondary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Income streams & liquid wallets",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = xc.textPrimary
+                                )
+                                Text(
+                                    text = "Add your income streams and accounts, or skip for later.",
+                                    fontSize = 12.sp,
+                                    color = xc.textSecondary
+                                )
+                            }
+                            TextButton(
+                                onClick = { step = 3 },
+                                modifier = Modifier.testTag("onboarding_skip_2")
+                            ) {
+                                Text("Skip", fontWeight = FontWeight.Bold, color = xc.cyan)
+                            }
+                        }
 
                         GlassCard {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Income Sources", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
+                                Text("Income Sources (Tap any to enter details)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    listOf("Salary", "Freelancing", "Business", "Rental", "Pocket Money").forEach { src ->
+                                    incomeSourceTypes.forEach { src ->
                                         val active = src in selectedIncomes
                                         FilterChip(
                                             selected = active,
@@ -455,44 +513,39 @@ fun OnboardingWizardScreen(
                                     }
                                 }
 
-                                if ("Salary" in selectedIncomes) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
-                                            value = salaryEmployer,
-                                            onValueChange = { salaryEmployer = it },
-                                            label = { Text("Employer") },
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = fieldColors,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        OutlinedTextField(
-                                            value = salaryAmountText,
-                                            onValueChange = { salaryAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                            label = { Text("Monthly (${currency.code})") },
-                                            singleLine = true,
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            shape = RoundedCornerShape(12.dp),
-                                            colors = fieldColors,
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                selectedIncomes.forEach { src ->
+                                    val labelTitle = when (src) {
+                                        "Salary" -> "Employer"
+                                        "Freelancing" -> "Client / Platform"
+                                        "Business" -> "Business / Shop"
+                                        "Rental" -> "Property / Unit"
+                                        else -> "Source Note"
                                     }
-                                }
-                                if ("Freelancing" in selectedIncomes) {
+                                    val labelHint = when (src) {
+                                        "Salary" -> "e.g. Acme Tech"
+                                        "Freelancing" -> "e.g. Upwork"
+                                        "Business" -> "e.g. Retail Store"
+                                        "Rental" -> "e.g. Apartment 2B"
+                                        else -> "e.g. Allowance"
+                                    }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedTextField(
-                                            value = freelancePlatform,
-                                            onValueChange = { freelancePlatform = it },
-                                            label = { Text("Client / Platform") },
+                                            value = incomeLabels[src] ?: "",
+                                            onValueChange = { incomeLabels[src] = it.take(48) },
+                                            label = { Text(labelTitle) },
+                                            placeholder = { Text(labelHint, color = xc.textMuted, fontSize = 11.sp) },
                                             singleLine = true,
                                             shape = RoundedCornerShape(12.dp),
                                             colors = fieldColors,
                                             modifier = Modifier.weight(1f)
                                         )
                                         OutlinedTextField(
-                                            value = freelanceAmountText,
-                                            onValueChange = { freelanceAmountText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                            value = incomeAmounts[src] ?: "",
+                                            onValueChange = { value ->
+                                                incomeAmounts[src] = value.filter { ch -> ch.isDigit() || ch == '.' }
+                                            },
                                             label = { Text("Monthly (${currency.code})") },
+                                            placeholder = { Text("e.g. 50000", color = xc.textMuted, fontSize = 11.sp) },
                                             singleLine = true,
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                             shape = RoundedCornerShape(12.dp),
@@ -506,11 +559,55 @@ fun OnboardingWizardScreen(
 
                         GlassCard {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("Liquid Accounts (${currency.code} opening balances)", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = xc.cyan)
-                                AccountSetupRow("Meezan Bank Current", meezanEnabled, { meezanEnabled = it }, meezanBalText, { meezanBalText = it }, fieldColors)
-                                AccountSetupRow("SadaPay Wallet", sadapayEnabled, { sadapayEnabled = it }, sadapayBalText, { sadapayBalText = it }, fieldColors)
-                                AccountSetupRow("Cash in Wallet", cashEnabled, { cashEnabled = it }, cashBalText, { cashBalText = it }, fieldColors)
-                                AccountSetupRow("Emergency Savings Pot", savingsEnabled, { savingsEnabled = it }, savingsBalText, { savingsBalText = it }, fieldColors)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Liquid Accounts (${currency.code})",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = xc.cyan
+                                    )
+                                    TextButton(
+                                        onClick = {
+                                            editingAccountIndex = -1
+                                            showAccountEditor = true
+                                        },
+                                        modifier = Modifier.testTag("onboarding_add_account_button")
+                                    ) {
+                                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = xc.mint)
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Text("Add", fontWeight = FontWeight.Bold, color = xc.mint)
+                                    }
+                                }
+
+                                accountsList.forEachIndexed { index, acc ->
+                                    AccountSetupRow(
+                                        name = acc.name,
+                                        typeLabel = acc.type.label,
+                                        enabled = acc.enabled,
+                                        onEnabledChange = { isChecked ->
+                                            accountsList[index] = acc.copy(enabled = isChecked)
+                                        },
+                                        amountText = acc.balanceText,
+                                        onAmountChange = { nextBal ->
+                                            accountsList[index] = acc.copy(balanceText = nextBal)
+                                        },
+                                        onEdit = {
+                                            editingAccountIndex = index
+                                            showAccountEditor = true
+                                        },
+                                        onDelete = {
+                                            if (accountsList.size > 1) {
+                                                accountsList.removeAt(index)
+                                            }
+                                        },
+                                        canDelete = accountsList.size > 1,
+                                        fieldColors = fieldColors
+                                    )
+                                }
                             }
                         }
 
@@ -536,7 +633,7 @@ fun OnboardingWizardScreen(
 
                     else -> {
                         Text(
-                            text = "Goals, Kamaiti & Launch",
+                            text = "Goals, Assets & Launch",
                             fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = xc.textPrimary
@@ -566,18 +663,20 @@ fun OnboardingWizardScreen(
                                 Text("Primary Savings Goal", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = xc.purple)
                                 OutlinedTextField(
                                     value = goalName,
-                                    onValueChange = { goalName = it },
+                                    onValueChange = { goalName = it.take(48) },
                                     label = { Text("Goal Name") },
+                                    placeholder = { Text("e.g. Emergency Reserve", color = xc.textMuted) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
                                     colors = fieldColors,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth().testTag("onboarding_goal_name")
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedTextField(
                                         value = goalSavedText,
                                         onValueChange = { goalSavedText = it.filter { ch -> ch.isDigit() || ch == '.' } },
                                         label = { Text("Saved (${currency.code})") },
+                                        placeholder = { Text("e.g. 50000", color = xc.textMuted, fontSize = 11.sp) },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         shape = RoundedCornerShape(12.dp),
@@ -588,6 +687,7 @@ fun OnboardingWizardScreen(
                                         value = goalTargetText,
                                         onValueChange = { goalTargetText = it.filter { ch -> ch.isDigit() || ch == '.' } },
                                         label = { Text("Target (${currency.code})") },
+                                        placeholder = { Text("e.g. 500000", color = xc.textMuted, fontSize = 11.sp) },
                                         singleLine = true,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                                         shape = RoundedCornerShape(12.dp),
@@ -597,8 +697,27 @@ fun OnboardingWizardScreen(
                                 }
                                 OutlinedTextField(
                                     value = goalDeadline,
-                                    onValueChange = { goalDeadline = it },
+                                    onValueChange = {},
+                                    readOnly = true,
                                     label = { Text("Target Deadline") },
+                                    placeholder = { Text("Tap calendar to pick target date", color = xc.textMuted) },
+                                    trailingIcon = {
+                                        IconButton(onClick = { showDatePicker = true }) {
+                                            Icon(Icons.Rounded.CalendarMonth, contentDescription = "Pick deadline date", tint = xc.cyan)
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = fieldColors,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { showDatePicker = true }
+                                )
+                                OutlinedTextField(
+                                    value = goalDeadlineNote,
+                                    onValueChange = { goalDeadlineNote = it.take(80) },
+                                    label = { Text("Deadline Note (Optional)") },
+                                    placeholder = { Text("e.g. Target by year-end bonus", color = xc.textMuted) },
                                     singleLine = true,
                                     shape = RoundedCornerShape(12.dp),
                                     colors = fieldColors,
@@ -615,37 +734,127 @@ fun OnboardingWizardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                                        Text("Active Kamaiti Pool", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
-                                        Text("Include rotating community savings receivable in Net Worth", fontSize = 10.5.sp, color = xc.textSecondary)
+                                        Text("Assets, Kamaiti & Loans", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
+                                        Text(
+                                            "Toggle on to add Gold, Crypto, Stocks, Kamaiti, or active loans",
+                                            fontSize = 10.5.sp,
+                                            color = xc.textSecondary
+                                        )
                                     }
                                     Switch(
-                                        checked = includeKamaiti,
-                                        onCheckedChange = { includeKamaiti = it },
+                                        checked = trackAssetsAndPools,
+                                        onCheckedChange = { trackAssetsAndPools = it },
                                         colors = SwitchDefaults.colors(checkedTrackColor = xc.mint)
                                     )
                                 }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedTextField(
-                                        value = goldValueText,
-                                        onValueChange = { goldValueText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                        label = { Text("24K Gold (${currency.code})") },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = fieldColors,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    OutlinedTextField(
-                                        value = loanRemainingText,
-                                        onValueChange = { loanRemainingText = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                                        label = { Text("Loans (${currency.code})") },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                        shape = RoundedCornerShape(12.dp),
-                                        colors = fieldColors,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                AnimatedVisibility(visible = trackAssetsAndPools) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(xc.glassSubtle)
+                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                                                Text("Active Kamaiti Pool", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
+                                                Text("Include community committee savings in Net Worth", fontSize = 10.sp, color = xc.textSecondary)
+                                            }
+                                            Switch(
+                                                checked = includeKamaiti,
+                                                onCheckedChange = { includeKamaiti = it },
+                                                colors = SwitchDefaults.colors(checkedTrackColor = xc.mint)
+                                            )
+                                        }
+
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("Assets & Holdings", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
+                                            TextButton(
+                                                onClick = {
+                                                    editingAssetIndex = -1
+                                                    showAssetEditor = true
+                                                },
+                                                modifier = Modifier.testTag("onboarding_add_asset_button")
+                                            ) {
+                                                Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = xc.mint)
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text("Add Asset", fontWeight = FontWeight.Bold, color = xc.mint)
+                                            }
+                                        }
+
+                                        if (wealthAssetsList.isEmpty()) {
+                                            Text(
+                                                text = "No assets added yet. Tap + Add Asset for Gold, Crypto, Stocks, or Property.",
+                                                fontSize = 11.sp,
+                                                color = xc.textMuted
+                                            )
+                                        } else {
+                                            wealthAssetsList.forEachIndexed { idx, asset ->
+                                                var menuOpen by remember { mutableStateOf(false) }
+                                                val valPkr = AuditEngine.convertToPkr(asset.valueText.toDoubleOrNull() ?: 0.0, currencyCode)
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(RoundedCornerShape(12.dp))
+                                                        .background(xc.glassSubtle)
+                                                        .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Text(asset.name, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
+                                                        Text(asset.category, fontSize = 10.sp, color = xc.cyan)
+                                                    }
+                                                    Text(
+                                                        AuditEngine.formatMoney(valPkr, currency),
+                                                        style = LedgerTypography.rowAmount,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = xc.mint
+                                                    )
+                                                    Box {
+                                                        IconButton(onClick = { menuOpen = true }) {
+                                                            Icon(Icons.Rounded.MoreVert, contentDescription = "Asset actions", tint = xc.textSecondary)
+                                                        }
+                                                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                                            DropdownMenuItem(
+                                                                text = { Text("Edit") },
+                                                                onClick = {
+                                                                    menuOpen = false
+                                                                    editingAssetIndex = idx
+                                                                    showAssetEditor = true
+                                                                }
+                                                            )
+                                                            DropdownMenuItem(
+                                                                text = { Text("Delete", color = xc.rose) },
+                                                                onClick = {
+                                                                    menuOpen = false
+                                                                    wealthAssetsList.removeAt(idx)
+                                                                }
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        OutlinedTextField(
+                                            value = loanRemainingText,
+                                            onValueChange = { loanRemainingText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                                            label = { Text("Loans Remaining (${currency.code})") },
+                                            placeholder = { Text("e.g. 75000", color = xc.textMuted) },
+                                            singleLine = true,
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = fieldColors,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
                                 }
 
                                 Row(
@@ -670,7 +879,7 @@ fun OnboardingWizardScreen(
                                             color = xc.textPrimary
                                         )
                                         Text(
-                                            text = "Recommended to test Monthly/Yearly Audits & CSV exports right away",
+                                            text = "Optional: load sample records instead of starting with a clean ledger",
                                             fontSize = 10.5.sp,
                                             color = xc.textSecondary
                                         )
@@ -694,49 +903,69 @@ fun OnboardingWizardScreen(
                             CtaGradientButton(
                                 text = "🚀 Launch My Dashboard",
                                 onClick = {
-                                    val accList = mutableListOf<FinancialAccount>()
-                                    if (meezanEnabled) {
-                                        accList += FinancialAccount(
-                                            "acc-meezan", "Meezan Bank Current", AccountType.BANK,
-                                            AuditEngine.convertToPkr(meezanBalText.toDoubleOrNull() ?: 0.0, currencyCode),
-                                            0xFF10E584L, true, 1L
-                                        )
-                                    }
-                                    if (sadapayEnabled) {
-                                        accList += FinancialAccount(
-                                            "acc-sadapay", "SadaPay Wallet", AccountType.WALLET,
-                                            AuditEngine.convertToPkr(sadapayBalText.toDoubleOrNull() ?: 0.0, currencyCode),
-                                            0xFF38BDF8L, true, 2L
-                                        )
-                                    }
-                                    if (cashEnabled) {
-                                        accList += FinancialAccount(
-                                            "acc-cash", "Cash in Wallet", AccountType.CASH,
-                                            AuditEngine.convertToPkr(cashBalText.toDoubleOrNull() ?: 0.0, currencyCode),
-                                            0xFFFBBF24L, true, 3L
-                                        )
-                                    }
-                                    if (savingsEnabled) {
-                                        accList += FinancialAccount(
-                                            "acc-savings", "Emergency Savings Pot", AccountType.SAVINGS,
-                                            AuditEngine.convertToPkr(savingsBalText.toDoubleOrNull() ?: 0.0, currencyCode),
-                                            0xFF8B5CF6L, true, 4L
-                                        )
-                                    }
-                                    if (accList.isEmpty()) {
-                                        accList += FinancialAccount("acc-cash", "Cash in Wallet", AccountType.CASH, 0.0, 0xFFFBBF24L, true, 1L)
-                                    }
+                                    val accList = accountsList
+                                        .filter { it.enabled }
+                                        .mapIndexed { idx, acc ->
+                                            FinancialAccount(
+                                                id = acc.id,
+                                                name = acc.name.trim().ifEmpty { "Account ${idx + 1}" },
+                                                type = acc.type,
+                                                openingBalance = AuditEngine.convertToPkr(acc.balanceText.toDoubleOrNull() ?: 0.0, currencyCode),
+                                                colorHex = acc.colorHex,
+                                                enabled = true,
+                                                sortOrder = (idx + 1).toLong()
+                                            )
+                                        }
+                                        .ifEmpty {
+                                            listOf(
+                                                FinancialAccount("acc-cash", "Cash in Wallet", AccountType.CASH, 0.0, 0xFFFBBF24L, true, 1L)
+                                            )
+                                        }
 
+                                    val cleanGoalName = goalName.trim()
+                                    val goalSaved = AuditEngine.convertToPkr(goalSavedText.toDoubleOrNull() ?: 0.0, currencyCode)
+                                    val goalTarget = AuditEngine.convertToPkr(goalTargetText.toDoubleOrNull() ?: 0.0, currencyCode)
                                     val goal = SavingsGoal(
                                         id = "goal-${UUID.randomUUID().toString().take(6)}",
-                                        name = goalName.ifBlank { "Emergency Reserve" },
-                                        savedAmount = AuditEngine.convertToPkr(goalSavedText.toDoubleOrNull() ?: 0.0, currencyCode),
-                                        targetAmount = AuditEngine.convertToPkr(goalTargetText.toDoubleOrNull() ?: 500000.0, currencyCode).coerceAtLeast(1000.0),
-                                        deadline = goalDeadline.ifBlank { "Dec 2027" }
+                                        name = cleanGoalName,
+                                        savedAmount = goalSaved,
+                                        targetAmount = if (cleanGoalName.isNotEmpty() && goalTarget <= 0.0) maxOf(goalSaved, 1000.0) else goalTarget,
+                                        deadline = goalDeadline.trim(),
+                                        deadlineNote = goalDeadlineNote.trim()
                                     )
 
+                                    val streams = selectedIncomes.map { src ->
+                                        IncomeStreamEntry(
+                                            type = src,
+                                            label = incomeLabels[src]?.trim().orEmpty(),
+                                            monthlyAmount = AuditEngine.convertToPkr(incomeAmounts[src]?.toDoubleOrNull() ?: 0.0, currencyCode)
+                                        )
+                                    }
+
+                                    val salaryStream = streams.firstOrNull { it.type == "Salary" }
+                                    val freelanceStream = streams.firstOrNull { it.type == "Freelancing" }
+
+                                    val assets = if (trackAssetsAndPools) {
+                                        wealthAssetsList.map { item ->
+                                            WealthAssetItem(
+                                                id = item.id,
+                                                name = item.name,
+                                                category = item.category,
+                                                valuePkr = AuditEngine.convertToPkr(item.valueText.toDoubleOrNull() ?: 0.0, currencyCode)
+                                            )
+                                        }
+                                    } else {
+                                        emptyList()
+                                    }
+
+                                    val loansPkr = if (trackAssetsAndPools) {
+                                        AuditEngine.convertToPkr(loanRemainingText.toDoubleOrNull() ?: 0.0, currencyCode)
+                                    } else {
+                                        0.0
+                                    }
+
                                     onCompleteOnboarding(
-                                        fullName.ifBlank { "xpend User" },
+                                        fullName.trim().ifBlank { "xpend User" },
                                         country,
                                         currencyCode,
                                         timezone,
@@ -744,16 +973,18 @@ fun OnboardingWizardScreen(
                                         entryModes.toList(),
                                         aiConsent,
                                         selectedIncomes.toList(),
-                                        salaryEmployer.ifBlank { "Employer" },
-                                        AuditEngine.convertToPkr(salaryAmountText.toDoubleOrNull() ?: 0.0, currencyCode),
-                                        freelancePlatform.ifBlank { "Freelancing" },
-                                        AuditEngine.convertToPkr(freelanceAmountText.toDoubleOrNull() ?: 0.0, currencyCode),
+                                        salaryStream?.label.orEmpty(),
+                                        salaryStream?.monthlyAmount ?: 0.0,
+                                        freelanceStream?.label.orEmpty(),
+                                        freelanceStream?.monthlyAmount ?: 0.0,
                                         accList,
                                         goal,
-                                        includeKamaiti,
-                                        AuditEngine.convertToPkr(goldValueText.toDoubleOrNull() ?: 0.0, currencyCode),
-                                        AuditEngine.convertToPkr(loanRemainingText.toDoubleOrNull() ?: 0.0, currencyCode),
-                                        loadSampleTransactions
+                                        trackAssetsAndPools && includeKamaiti,
+                                        0.0,
+                                        loansPkr,
+                                        loadSampleTransactions,
+                                        streams,
+                                        assets
                                     )
                                 },
                                 modifier = Modifier.weight(1.5f).testTag("onboarding_launch_button")
@@ -766,49 +997,262 @@ fun OnboardingWizardScreen(
             }
         }
     }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState()
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            goalDeadline = SimpleDateFormat("dd MMM yyyy", Locale.US).format(Date(millis))
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text("Set Date", fontWeight = FontWeight.Bold, color = xc.mint)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showAccountEditor) {
+        val editing = if (editingAccountIndex in accountsList.indices) accountsList[editingAccountIndex] else null
+        var accName by remember(editingAccountIndex) { mutableStateOf(editing?.name ?: "") }
+        var accType by remember(editingAccountIndex) { mutableStateOf(editing?.type ?: AccountType.BANK) }
+        var accBal by remember(editingAccountIndex) { mutableStateOf(editing?.balanceText ?: "") }
+
+        AlertDialog(
+            onDismissRequest = { showAccountEditor = false },
+            title = { Text(if (editing == null) "Add Liquid Account" else "Edit Account", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = accName,
+                        onValueChange = { accName = it.take(36) },
+                        label = { Text("Account Name") },
+                        placeholder = { Text("e.g. Meezan Bank / Wallet", color = xc.textMuted) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AccountType.entries.forEach { t ->
+                            FilterChip(
+                                selected = accType == t,
+                                onClick = { accType = t },
+                                label = { Text(t.label, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = accBal,
+                        onValueChange = { accBal = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Opening Balance (${currency.code})") },
+                        placeholder = { Text("e.g. 25000", color = xc.textMuted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val cleanName = accName.trim().ifEmpty { "${accType.label} Account" }
+                        val colorHex = when (accType) {
+                            AccountType.BANK -> 0xFF10E584L
+                            AccountType.WALLET -> 0xFF38BDF8L
+                            AccountType.CASH -> 0xFFFBBF24L
+                            AccountType.SAVINGS -> 0xFF8B5CF6L
+                        }
+                        if (editing != null && editingAccountIndex in accountsList.indices) {
+                            accountsList[editingAccountIndex] = editing.copy(
+                                name = cleanName,
+                                type = accType,
+                                colorHex = colorHex,
+                                balanceText = accBal
+                            )
+                        } else {
+                            accountsList.add(
+                                OnboardingAccountDraft(
+                                    id = "acc-${UUID.randomUUID().toString().take(8)}",
+                                    name = cleanName,
+                                    type = accType,
+                                    colorHex = colorHex,
+                                    enabled = true,
+                                    balanceText = accBal
+                                )
+                            )
+                        }
+                        showAccountEditor = false
+                    }
+                ) {
+                    Text("Save", fontWeight = FontWeight.Bold, color = xc.mint)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAccountEditor = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showAssetEditor) {
+        val editing = if (editingAssetIndex in wealthAssetsList.indices) wealthAssetsList[editingAssetIndex] else null
+        var assetName by remember(editingAssetIndex) { mutableStateOf(editing?.name ?: "") }
+        var assetCat by remember(editingAssetIndex) { mutableStateOf(editing?.category ?: "24K Gold") }
+        var assetVal by remember(editingAssetIndex) { mutableStateOf(editing?.valueText ?: "") }
+
+        AlertDialog(
+            onDismissRequest = { showAssetEditor = false },
+            title = { Text(if (editing == null) "Add Asset" else "Edit Asset", fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = assetName,
+                        onValueChange = { assetName = it.take(40) },
+                        label = { Text("Asset Name") },
+                        placeholder = { Text("e.g. Gold Biscuits / BTC / PSX", color = xc.textMuted) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("24K Gold", "Crypto", "Stocks", "Property", "Other").forEach { cat ->
+                            FilterChip(
+                                selected = assetCat == cat,
+                                onClick = { assetCat = cat },
+                                label = { Text(cat, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = assetVal,
+                        onValueChange = { assetVal = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                        label = { Text("Estimated Value (${currency.code})") },
+                        placeholder = { Text("e.g. 150000", color = xc.textMuted) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val cleanName = assetName.trim().ifEmpty { assetCat }
+                        if (editing != null && editingAssetIndex in wealthAssetsList.indices) {
+                            wealthAssetsList[editingAssetIndex] = editing.copy(
+                                name = cleanName,
+                                category = assetCat,
+                                valueText = assetVal
+                            )
+                        } else {
+                            wealthAssetsList.add(
+                                OnboardingAssetDraft(
+                                    id = "asset-${UUID.randomUUID().toString().take(8)}",
+                                    name = cleanName,
+                                    category = assetCat,
+                                    valueText = assetVal
+                                )
+                            )
+                        }
+                        showAssetEditor = false
+                    }
+                ) {
+                    Text("Save", fontWeight = FontWeight.Bold, color = xc.mint)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAssetEditor = false }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
 private fun AccountSetupRow(
     name: String,
+    typeLabel: String,
     enabled: Boolean,
     onEnabledChange: (Boolean) -> Unit,
     amountText: String,
     onAmountChange: (String) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    canDelete: Boolean,
     fieldColors: androidx.compose.material3.TextFieldColors
 ) {
     val xc = LocalXpendColors.current
+    var menuOpen by remember { mutableStateOf(false) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(xc.glassSubtle)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(start = 6.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Checkbox(
             checked = enabled,
             onCheckedChange = onEnabledChange,
             colors = CheckboxDefaults.colors(checkedColor = xc.mint)
         )
-        Text(
-            text = name,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (enabled) xc.textPrimary else xc.textMuted,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = name,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (enabled) xc.textPrimary else xc.textMuted
+            )
+            Text(
+                text = typeLabel,
+                fontSize = 9.5.sp,
+                color = xc.cyan
+            )
+        }
         if (enabled) {
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { onAmountChange(it.filter { ch -> ch.isDigit() || ch == '.' }) },
+                placeholder = { Text("0", color = xc.textMuted) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 shape = RoundedCornerShape(10.dp),
                 colors = fieldColors,
-                modifier = Modifier.width(116.dp)
+                modifier = Modifier.width(104.dp)
             )
+        }
+        Box {
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Rounded.MoreVert, contentDescription = "Account options", tint = xc.textSecondary)
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Edit") },
+                    onClick = {
+                        menuOpen = false
+                        onEdit()
+                    }
+                )
+                if (canDelete) {
+                    DropdownMenuItem(
+                        text = { Text("Delete", color = xc.rose) },
+                        onClick = {
+                            menuOpen = false
+                            onDelete()
+                        }
+                    )
+                }
+            }
         }
     }
 }

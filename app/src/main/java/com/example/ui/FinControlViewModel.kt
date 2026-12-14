@@ -23,6 +23,7 @@ import com.example.data.FinanceDataSource
 import com.example.data.FinanceTransaction
 import com.example.data.FinancialAccount
 import com.example.data.FinancialStage
+import com.example.data.IncomeStreamEntry
 import com.example.data.KamaitiGroup
 import com.example.data.MonthBarPoint
 import com.example.data.MonthlyBudget
@@ -33,6 +34,8 @@ import com.example.data.SavingsGoal
 import com.example.data.TxStatus
 import com.example.data.UiState
 import com.example.data.UserProfile
+import com.example.data.WealthAssetItem
+import com.example.data.XpendErrorMapper
 import com.example.data.XpendTxType
 import com.example.data.YearMonthKey
 import com.example.data.YearlyMonthBucket
@@ -70,12 +73,10 @@ class FinControlViewModel(
     private val aiRepository: AiAssistantRepository = AiAssistantRepository()
 ) : ViewModel() {
 
-    // Default to December 2026 so Sample Dataset & current audit period work seamlessly,
-    // while automatically displaying real transactions when user adds entries.
-    private val _selectedMonth = MutableStateFlow(YearMonthKey(2026, 12))
+    private val _selectedMonth = MutableStateFlow(YearMonthKey.current())
     val selectedMonth: StateFlow<YearMonthKey> = _selectedMonth.asStateFlow()
 
-    private val _selectedAnnualYear = MutableStateFlow(2026)
+    private val _selectedAnnualYear = MutableStateFlow(YearMonthKey.current().year)
     val selectedAnnualYear: StateFlow<Int> = _selectedAnnualYear.asStateFlow()
 
     private val _searchQuery = MutableStateFlow("")
@@ -89,9 +90,6 @@ class FinControlViewModel(
 
     private val _xpendActivityFilter = MutableStateFlow<XpendTxType?>(null)
     val xpendActivityFilter: StateFlow<XpendTxType?> = _xpendActivityFilter.asStateFlow()
-
-    private val _homeGridView = MutableStateFlow(false)
-    val homeGridView: StateFlow<Boolean> = _homeGridView.asStateFlow()
 
     private val _isolatedCategoryName = MutableStateFlow<String?>(null)
     val isolatedCategoryName: StateFlow<String?> = _isolatedCategoryName.asStateFlow()
@@ -237,6 +235,10 @@ class FinControlViewModel(
             AuditEngine.computeTotalSavingsBalance(accs, txs)
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 0.0)
 
+    val wealthAssets: StateFlow<List<WealthAssetItem>> = userProfile
+        .map { it?.parsedWealthAssets().orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
     val netWorth: StateFlow<Double> =
         combine(financialAccounts, allTransactions, userProfile, kamaitiGroup) { accs, txs, prof, kam ->
             AuditEngine.computeNetWorth(
@@ -244,7 +246,8 @@ class FinControlViewModel(
                 allTransactions = txs,
                 goldValue = prof?.goldValue ?: 0.0,
                 kamaiti = kam,
-                loanRemaining = prof?.loanRemaining ?: 0.0
+                loanRemaining = prof?.loanRemaining ?: 0.0,
+                extraAssetsValue = prof?.parsedWealthAssets()?.sumOf { it.valuePkr } ?: 0.0
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), 0.0)
 
@@ -274,7 +277,9 @@ class FinControlViewModel(
 
     val financialStage: StateFlow<FinancialStage> =
         combine(currentMonthAuditSummary, userProfile) { sum, prof ->
-            val estimatedIncome = (prof?.monthlySalaryEstimate ?: 0.0) + (prof?.monthlyFreelanceEstimate ?: 0.0)
+            val dynamicStreamsTotal = prof?.parsedIncomeStreams()?.sumOf { it.monthlyAmount } ?: 0.0
+            val legacyEst = (prof?.monthlySalaryEstimate ?: 0.0) + (prof?.monthlyFreelanceEstimate ?: 0.0)
+            val estimatedIncome = maxOf(dynamicStreamsTotal, legacyEst)
             AuditEngine.diagnoseStage(maxOf(sum.income, estimatedIncome))
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), FinancialStage.SECURITY)
 
@@ -495,7 +500,7 @@ class FinControlViewModel(
     init {
         viewModelScope.launch {
             repository.ensureUserInitialized(currentUserId).onFailure { err ->
-                _messages.tryEmit(err.localizedMessage ?: "Failed to initialize account")
+                _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "initialize your account"))
             }
         }
     }
@@ -526,10 +531,6 @@ class FinControlViewModel(
 
     fun selectYear(year: Int) {
         _selectedAnnualYear.value = year.coerceIn(2020, 2030)
-    }
-
-    fun toggleHomeGridView() {
-        _homeGridView.value = !_homeGridView.value
     }
 
     fun toggleIsolateCategory(categoryName: String) {
@@ -582,6 +583,9 @@ class FinControlViewModel(
         goldValue: Double,
         loanRemaining: Double,
         loadSampleTransactions: Boolean,
+        incomeStreams: List<IncomeStreamEntry> = emptyList(),
+        wealthAssets: List<WealthAssetItem> = emptyList(),
+        monthlyTargetBudget: Double = 0.0,
         onComplete: () -> Unit
     ) {
         viewModelScope.launch {
@@ -604,20 +608,23 @@ class FinControlViewModel(
                 includeKamaiti = includeKamaiti,
                 goldValue = goldValue,
                 loanRemaining = loanRemaining,
-                loadSampleTransactions = loadSampleTransactions
+                loadSampleTransactions = loadSampleTransactions,
+                incomeStreams = incomeStreams,
+                wealthAssets = wealthAssets,
+                monthlyTargetBudget = monthlyTargetBudget
             ).onSuccess {
                 if (loadSampleTransactions) {
                     _selectedMonth.value = YearMonthKey(2026, 12)
                     _selectedAnnualYear.value = 2026
                 } else {
-                    val cal = Calendar.getInstance()
-                    _selectedMonth.value = YearMonthKey(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
-                    _selectedAnnualYear.value = cal.get(Calendar.YEAR)
+                    val current = YearMonthKey.current()
+                    _selectedMonth.value = current
+                    _selectedAnnualYear.value = current.year
                 }
                 _messages.tryEmit("Command center initialized!")
                 onComplete()
             }.onFailure { err ->
-                _messages.tryEmit(err.localizedMessage ?: "Failed to finish onboarding")
+                _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "finish onboarding"))
             }
         }
     }
@@ -632,7 +639,7 @@ class FinControlViewModel(
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Failed to load sample dataset")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "load sample dataset"))
                 }
         }
     }
@@ -649,27 +656,48 @@ class FinControlViewModel(
 
         val aiEnabled = userProfile.value?.aiConsent ?: true
         if (!aiEnabled) {
-            val draft = AuditEngine.parseNaturalLanguageOfflineFallback(
-                input = clean,
-                accounts = financialAccounts.value,
-                categories = activeCategories.value,
-                currencyCode = currencyOption.value.code
-            )
-            _pendingAiDraft.value = draft
-            _aiMessages.value = _aiMessages.value + ChatMessageItem(
-                id = "a_${UUID.randomUUID().toString().take(8)}",
-                isUser = false,
-                text = "Prepared an offline quick draft because cloud AI parsing is disabled in Preferences. Review & Confirm below."
-            )
+            parsePromptOfflineNow(clean, showOfflineReasonPrefix = true)
             return
         }
 
+        executeCloudAiPrompt(clean)
+    }
+
+    fun retryAiPrompt(promptText: String) {
+        val clean = promptText.trim()
+        if (clean.isEmpty() || _isAiThinking.value) return
+        executeCloudAiPrompt(clean)
+    }
+
+    fun parsePromptOfflineNow(promptText: String, showOfflineReasonPrefix: Boolean = false) {
+        val clean = promptText.trim()
+        if (clean.isEmpty()) return
+        val draft = AuditEngine.parseNaturalLanguageOfflineFallback(
+            input = clean,
+            accounts = financialAccounts.value,
+            categories = activeCategories.value,
+            currencyCode = currencyOption.value.code
+        )
+        _pendingAiDraft.value = draft
+        val msgText = if (showOfflineReasonPrefix) {
+            "Prepared an offline quick draft because cloud parsing is disabled in Preferences. Review & Confirm below."
+        } else {
+            "Prepared a local quick-parse draft for \"$clean\". Review & Confirm the amount and category below."
+        }
+        _aiMessages.value = _aiMessages.value + ChatMessageItem(
+            id = "a_${UUID.randomUUID().toString().take(8)}",
+            isUser = false,
+            text = msgText
+        )
+    }
+
+    private fun executeCloudAiPrompt(cleanPrompt: String) {
         viewModelScope.launch {
             _isAiThinking.value = true
             val sum = currentMonthAuditSummary.value
             val summaryText = "Income=${sum.income} PKR, Expenses=${sum.expenses} PKR, LiquidBalance=${totalLiquidBalance.value} PKR"
             val result = aiRepository.parsePromptWithGemini(
-                userPrompt = clean,
+                userPrompt = cleanPrompt,
                 accounts = financialAccounts.value,
                 contextSummary = summaryText
             )
@@ -684,14 +712,17 @@ class FinControlViewModel(
                     _pendingAiDraft.value = response.draft
                 }
             }.onFailure { err ->
-                val errorMsg = err.localizedMessage ?: "Gemini AI failed to respond."
+                val errorInfo = XpendErrorMapper.mapAiError(err)
                 _aiMessages.value = _aiMessages.value + ChatMessageItem(
                     id = "e_${UUID.randomUUID().toString().take(8)}",
                     isUser = false,
-                    text = "AI Error: $errorMsg",
-                    isError = true
+                    text = errorInfo.userMessage,
+                    isError = true,
+                    errorTitle = errorInfo.title,
+                    recoveryHint = errorInfo.recoveryHint,
+                    promptForRetry = cleanPrompt,
+                    canParseOffline = errorInfo.isRetryable || errorInfo.isAppCheckIssue
                 )
-                _messages.tryEmit(errorMsg)
             }
         }
     }
@@ -808,7 +839,7 @@ class FinControlViewModel(
                 _messages.tryEmit(if (existingId == null) "Posted to Double-Entry Ledger" else "Entry updated")
                 onComplete()
             }.onFailure { err ->
-                _messages.tryEmit(err.localizedMessage ?: "Could not save entry")
+                _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "save entry"))
             }
         }
     }
@@ -821,7 +852,7 @@ class FinControlViewModel(
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Could not delete entry")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "delete entry"))
                 }
         }
     }
@@ -831,7 +862,7 @@ class FinControlViewModel(
         viewModelScope.launch {
             repository.setCategoryBudget(currentUserId, ym, categoryId, amount)
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Failed to update budget")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "update budget"))
                 }
         }
     }
@@ -851,7 +882,7 @@ class FinControlViewModel(
                     _messages.tryEmit("Copied $count budgets from ${previous.displayLabel()}")
                 }
             }.onFailure { err ->
-                _messages.tryEmit(err.localizedMessage ?: "Failed to copy budgets")
+                _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "copy budgets"))
             }
         }
     }
@@ -871,7 +902,7 @@ class FinControlViewModel(
                     _messages.tryEmit("Deducted $count recurring/loan entries for ${target.displayLabel()}")
                 }
             }.onFailure { err ->
-                _messages.tryEmit(err.localizedMessage ?: "Could not apply recurring deductions")
+                _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "apply recurring deductions"))
             }
         }
     }
@@ -902,7 +933,7 @@ class FinControlViewModel(
                 _messages.tryEmit(if (existingId == null) "Category added" else "Category updated")
                 onComplete()
             }.onFailure { err ->
-                _messages.tryEmit(err.localizedMessage ?: "Could not save category")
+                _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "save category"))
             }
         }
     }
@@ -914,7 +945,7 @@ class FinControlViewModel(
                     _messages.tryEmit(if (archived) "Category archived" else "Category restored")
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Could not update category")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "update category"))
                 }
         }
     }
@@ -927,7 +958,7 @@ class FinControlViewModel(
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Could not delete category")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "delete category"))
                 }
         }
     }
@@ -970,15 +1001,20 @@ class FinControlViewModel(
         }
     }
 
-    fun updateWealthAndDebt(goldValue: Double, loanRemaining: Double, onComplete: () -> Unit = {}) {
+    fun updateWealthAndDebt(
+        goldValue: Double,
+        loanRemaining: Double,
+        assets: List<WealthAssetItem>? = null,
+        onComplete: () -> Unit = {}
+    ) {
         viewModelScope.launch {
-            repository.updateWealthAndDebt(currentUserId, goldValue, loanRemaining)
+            repository.updateWealthAndDebt(currentUserId, goldValue, loanRemaining, assets)
                 .onSuccess {
                     _messages.tryEmit("Assets & liabilities updated")
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Failed to update assets")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "update assets"))
                 }
         }
     }
@@ -991,7 +1027,20 @@ class FinControlViewModel(
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Failed to save account")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "save account"))
+                }
+        }
+    }
+
+    fun deleteFinancialAccount(accountId: String, onComplete: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.deleteFinancialAccount(currentUserId, accountId)
+                .onSuccess {
+                    _messages.tryEmit("Account removed")
+                    onComplete()
+                }
+                .onFailure { err ->
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "remove account"))
                 }
         }
     }
@@ -1004,7 +1053,7 @@ class FinControlViewModel(
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Failed to save goal")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "save goal"))
                 }
         }
     }
@@ -1013,7 +1062,7 @@ class FinControlViewModel(
         viewModelScope.launch {
             repository.deleteSavingsGoal(currentUserId, goalId)
                 .onSuccess { _messages.tryEmit("Goal removed") }
-                .onFailure { err -> _messages.tryEmit(err.localizedMessage ?: "Could not delete goal") }
+                .onFailure { err -> _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "delete goal")) }
         }
     }
 
@@ -1025,7 +1074,7 @@ class FinControlViewModel(
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Failed to save Kamaiti")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "save Kamaiti"))
                 }
         }
     }
@@ -1039,7 +1088,7 @@ class FinControlViewModel(
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Could not reset month")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "reset month"))
                 }
         }
     }
@@ -1052,7 +1101,7 @@ class FinControlViewModel(
                     onComplete()
                 }
                 .onFailure { err ->
-                    _messages.tryEmit(err.localizedMessage ?: "Could not clear entries")
+                    _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "clear entries"))
                 }
         }
     }
@@ -1066,7 +1115,7 @@ class FinControlViewModel(
                 if (firestoreError == null && error is CancellationException) throw error
                 val rootError = firestoreError ?: error
                 Log.w(TAG, errorFallback, rootError)
-                emit(UiState.Error(rootError.localizedMessage ?: errorFallback))
+                emit(UiState.Error(XpendErrorMapper.formatUserMessage(rootError, errorFallback.lowercase())))
             }
             .stateIn(
                 scope = viewModelScope,

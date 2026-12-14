@@ -34,7 +34,10 @@ interface FinanceDataSource {
         includeKamaiti: Boolean,
         goldValue: Double,
         loanRemaining: Double,
-        loadSampleTransactions: Boolean
+        loadSampleTransactions: Boolean,
+        incomeStreams: List<IncomeStreamEntry> = emptyList(),
+        wealthAssets: List<WealthAssetItem> = emptyList(),
+        monthlyTargetBudget: Double = 0.0
     ): Result<Unit>
 
     suspend fun loadSampleDataset(userId: String): Result<Int>
@@ -57,12 +60,18 @@ interface FinanceDataSource {
     suspend fun updateWealthAndDebt(
         userId: String,
         goldValue: Double,
-        loanRemaining: Double
+        loanRemaining: Double,
+        assets: List<WealthAssetItem>? = null
     ): Result<Unit>
 
     suspend fun saveFinancialAccount(
         userId: String,
         account: FinancialAccount
+    ): Result<Unit>
+
+    suspend fun deleteFinancialAccount(
+        userId: String,
+        accountId: String
     ): Result<Unit>
 
     suspend fun saveSavingsGoal(

@@ -156,13 +156,15 @@ object AuditEngine {
         allTransactions: List<FinanceTransaction>,
         goldValue: Double,
         kamaiti: KamaitiGroup?,
-        loanRemaining: Double
+        loanRemaining: Double,
+        extraAssetsValue: Double = 0.0
     ): Double {
         val liquidP = toPaisa(computeTotalLiquidBalance(accounts, allTransactions))
         val goldP = toPaisa(goldValue.coerceAtLeast(0.0))
+        val extraAssetsP = toPaisa(extraAssetsValue.coerceAtLeast(0.0))
         val kamaitiP = if (kamaiti?.active == true) toPaisa(kamaiti.accruedReceivable) else 0L
         val debtP = toPaisa(loanRemaining.coerceAtLeast(0.0))
-        return fromPaisa(liquidP + goldP + kamaitiP - debtP)
+        return fromPaisa(liquidP + goldP + extraAssetsP + kamaitiP - debtP)
     }
 
     fun summarizeTransactions(txList: List<FinanceTransaction>): AuditPeriodSummary {

@@ -26,13 +26,18 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DeleteForever
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -63,6 +68,7 @@ import com.example.data.FinanceTransaction
 import com.example.data.FinancialAccount
 import com.example.data.KamaitiGroup
 import com.example.data.UserProfile
+import com.example.data.WealthAssetItem
 import com.example.data.YearMonthKey
 import com.example.ui.components.CtaGradientButton
 import com.example.ui.components.GlassCard
@@ -86,13 +92,15 @@ fun ProfileWealthScreen(
     accounts: List<FinancialAccount>,
     allTransactions: List<FinanceTransaction>,
     kamaitiGroup: KamaitiGroup?,
+    wealthAssets: List<WealthAssetItem>,
     currency: CurrencyOption,
     languageCode: String,
     monthlyTargetBudget: Double,
     onChangeThemeMode: (AppThemeMode) -> Unit,
     onSaveProfileAndPreferences: (name: String, role: String, langCode: String, currencyCode: String, targetPkr: Double) -> Unit,
     onSaveFinancialAccount: (FinancialAccount) -> Unit,
-    onUpdateWealthAndDebt: (goldPkr: Double, loanPkr: Double) -> Unit,
+    onDeleteFinancialAccount: (String) -> Unit,
+    onUpdateWealthAndDebt: (goldPkr: Double, loanPkr: Double, assets: List<WealthAssetItem>) -> Unit,
     onOpenTransferModal: () -> Unit,
     onOpenAudit: () -> Unit,
     onOpenPlanning: () -> Unit,
@@ -111,18 +119,23 @@ fun ProfileWealthScreen(
     val strings = LocalAppStrings.current
 
     var editingAccount by remember { mutableStateOf<FinancialAccount?>(null) }
+    var pendingDeleteAccount by remember { mutableStateOf<FinancialAccount?>(null) }
     var showAddAccount by remember { mutableStateOf(false) }
     var showWealthDialog by remember { mutableStateOf(false) }
+    var showAddAssetDialog by remember { mutableStateOf(false) }
+    var editingAsset by remember { mutableStateOf<WealthAssetItem?>(null) }
     var showSignOutConfirm by remember { mutableStateOf(false) }
 
     var nameInput by remember(userProfile?.displayName) { mutableStateOf(userProfile?.displayName ?: "") }
-    var roleInput by remember(userProfile?.profileRole) { mutableStateOf(userProfile?.profileRole ?: "Salaried Professional") }
+    var roleInput by remember(userProfile?.profileRole) { mutableStateOf(userProfile?.profileRole ?: "") }
     var selectedLang by remember(languageCode) { mutableStateOf(languageCode) }
     var selectedCurrency by remember(currency) { mutableStateOf(currency.code) }
     var capInput by remember(monthlyTargetBudget, currency) {
         mutableStateOf(
-            AuditEngine.convertFromPkr(monthlyTargetBudget, currency.code)
-                .toBigDecimal().stripTrailingZeros().toPlainString()
+            if (monthlyTargetBudget > 0.0) {
+                AuditEngine.convertFromPkr(monthlyTargetBudget, currency.code)
+                    .toBigDecimal().stripTrailingZeros().toPlainString()
+            } else ""
         )
     }
 
@@ -145,6 +158,7 @@ fun ProfileWealthScreen(
         // Net Worth Hero Card
         item {
             val goldVal = userProfile?.goldValue ?: 0.0
+            val extraAssetsVal = wealthAssets.sumOf { it.valuePkr }
             val kamVal = if (kamaitiGroup?.active == true) kamaitiGroup.accruedReceivable else 0.0
             val debtVal = userProfile?.loanRemaining ?: 0.0
             HeroBalanceCard(modifier = Modifier.fillMaxWidth()) {
@@ -158,7 +172,7 @@ fun ProfileWealthScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Liquid Cash: ${AuditEngine.formatMoney(totalLiquidBalance, currency)}", fontSize = 10.5.sp, color = xc.textSecondary)
-                    Text("Assets: ${AuditEngine.formatMoney(goldVal + kamVal, currency)}", fontSize = 10.5.sp, color = xc.mint)
+                    Text("Assets: ${AuditEngine.formatMoney(goldVal + extraAssetsVal + kamVal, currency)}", fontSize = 10.5.sp, color = xc.mint)
                 }
                 Text("Loans Liability: -${AuditEngine.formatMoney(debtVal, currency)}", fontSize = 10.5.sp, color = xc.rose)
             }
@@ -203,13 +217,14 @@ fun ProfileWealthScreen(
                     accounts.forEach { acc ->
                         val bal = AuditEngine.computeAccountBalance(acc, allTransactions)
                         val dotColor = Color(acc.colorHex)
+                        var menuOpen by remember(acc.id) { mutableStateOf(false) }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(xc.glassSubtle)
                                 .clickable { editingAccount = acc }
-                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                                .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -220,11 +235,45 @@ fun ProfileWealthScreen(
                                     Text(acc.type.label, fontSize = 10.sp, color = xc.textSecondary)
                                 }
                             }
-                            Text(
-                                text = AuditEngine.formatMoney(bal, currency),
-                                style = LedgerTypography.rowAmount.copy(fontSize = 12.5.sp),
-                                color = if (bal >= 0) xc.mint else xc.rose
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = AuditEngine.formatMoney(bal, currency),
+                                    style = LedgerTypography.rowAmount.copy(fontSize = 12.5.sp),
+                                    color = if (bal >= 0) xc.mint else xc.rose
+                                )
+                                Box {
+                                    IconButton(
+                                        onClick = { menuOpen = true },
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.MoreVert,
+                                            contentDescription = "Account actions",
+                                            tint = xc.textSecondary,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    DropdownMenu(
+                                        expanded = menuOpen,
+                                        onDismissRequest = { menuOpen = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Edit") },
+                                            onClick = {
+                                                menuOpen = false
+                                                editingAccount = acc
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Delete", color = xc.rose) },
+                                            onClick = {
+                                                menuOpen = false
+                                                pendingDeleteAccount = acc
+                                            }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -240,15 +289,28 @@ fun ProfileWealthScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Assets & Liabilities", fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = xc.glassSubtle,
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { showWealthDialog = true }
-                    ) {
-                        Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit assets", tint = xc.cyan, modifier = Modifier.size(14.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = xc.mint.copy(alpha = 0.16f),
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { showAddAssetDialog = true }
+                        ) {
+                            Row(modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Add, contentDescription = "Add asset", tint = xc.mint, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("Asset", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.mint)
+                            }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = xc.glassSubtle,
+                            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { showWealthDialog = true }
+                        ) {
+                            Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.Edit, contentDescription = "Edit assets", tint = xc.cyan, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
+                            }
                         }
                     }
                 }
@@ -257,7 +319,40 @@ fun ProfileWealthScreen(
                     Text("24K Gold Holdings", fontSize = 12.sp, color = xc.textSecondary)
                     Text(AuditEngine.formatMoney(userProfile?.goldValue ?: 0.0, currency), style = LedgerTypography.rowAmount, color = xc.amber)
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                wealthAssets.forEach { asset ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(xc.glassSubtle)
+                            .clickable { editingAsset = asset }
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(asset.name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
+                            Text(asset.category, fontSize = 10.sp, color = xc.textSecondary)
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(AuditEngine.formatMoney(asset.valuePkr, currency), style = LedgerTypography.rowAmount, color = xc.mint)
+                            IconButton(
+                                onClick = {
+                                    onUpdateWealthAndDebt(
+                                        userProfile?.goldValue ?: 0.0,
+                                        userProfile?.loanRemaining ?: 0.0,
+                                        wealthAssets.filterNot { it.id == asset.id }
+                                    )
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = "Remove ${asset.name}", tint = xc.rose, modifier = Modifier.size(16.dp))
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Personal Loan Remaining", fontSize = 12.sp, color = xc.textSecondary)
                     Text("-${AuditEngine.formatMoney(userProfile?.loanRemaining ?: 0.0, currency)}", style = LedgerTypography.rowAmount, color = xc.rose)
@@ -318,6 +413,7 @@ fun ProfileWealthScreen(
                     value = capInput,
                     onValueChange = { capInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     label = { Text("${strings.monthlyCapLabel} ($selectedCurrency)") },
+                    placeholder = { Text("e.g. 100000", color = xc.textMuted) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -379,7 +475,7 @@ fun ProfileWealthScreen(
                 CtaGradientButton(
                     text = strings.savePreferences,
                     onClick = {
-                        val capPkr = AuditEngine.convertToPkr(capInput.toDoubleOrNull() ?: 99000.0, selectedCurrency)
+                        val capPkr = AuditEngine.convertToPkr(capInput.toDoubleOrNull() ?: 0.0, selectedCurrency)
                         onSaveProfileAndPreferences(
                             nameInput.ifBlank { "xpend User" },
                             roleInput,
@@ -555,6 +651,27 @@ fun ProfileWealthScreen(
         )
     }
 
+    pendingDeleteAccount?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteAccount = null },
+            containerColor = xc.glassElevated,
+            title = { Text("Delete Account \"${target.name}\"?", color = xc.textPrimary) },
+            text = { Text("This removes the account from your list. Existing transactions remain in your ledger history.", color = xc.textSecondary) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteFinancialAccount(target.id)
+                        pendingDeleteAccount = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) { Text(strings.deleteLabel) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteAccount = null }) { Text(strings.cancel) }
+            }
+        )
+    }
+
     if (showWealthDialog) {
         WealthEditorDialog(
             initialGoldPkr = userProfile?.goldValue ?: 0.0,
@@ -562,8 +679,33 @@ fun ProfileWealthScreen(
             currency = currency,
             onDismiss = { showWealthDialog = false },
             onSave = { gold, loan ->
-                onUpdateWealthAndDebt(gold, loan)
+                onUpdateWealthAndDebt(gold, loan, wealthAssets)
                 showWealthDialog = false
+            }
+        )
+    }
+
+    if (showAddAssetDialog || editingAsset != null) {
+        AssetItemEditorDialog(
+            existing = editingAsset,
+            currency = currency,
+            onDismiss = {
+                showAddAssetDialog = false
+                editingAsset = null
+            },
+            onSave = { item ->
+                val updated = if (editingAsset != null) {
+                    wealthAssets.map { if (it.id == item.id) item else it }
+                } else {
+                    wealthAssets + item
+                }
+                onUpdateWealthAndDebt(
+                    userProfile?.goldValue ?: 0.0,
+                    userProfile?.loanRemaining ?: 0.0,
+                    updated
+                )
+                showAddAssetDialog = false
+                editingAsset = null
             }
         )
     }
@@ -631,8 +773,10 @@ private fun AccountEditorDialog(
     var type by remember(existing) { mutableStateOf(existing?.type ?: AccountType.BANK) }
     var openBal by remember(existing) {
         mutableStateOf(
-            AuditEngine.convertFromPkr(existing?.openingBalance ?: 0.0, currency.code)
-                .toBigDecimal().stripTrailingZeros().toPlainString()
+            if (existing != null && existing.openingBalance != 0.0) {
+                AuditEngine.convertFromPkr(existing.openingBalance, currency.code)
+                    .toBigDecimal().stripTrailingZeros().toPlainString()
+            } else ""
         )
     }
 
@@ -646,6 +790,7 @@ private fun AccountEditorDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Account Name") },
+                    placeholder = { Text("e.g. Bank Account, Cash", color = xc.textMuted) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
                     modifier = Modifier.fillMaxWidth()
@@ -654,6 +799,7 @@ private fun AccountEditorDialog(
                     value = openBal,
                     onValueChange = { openBal = it.filter { ch -> ch.isDigit() || ch == '.' || ch == '-' } },
                     label = { Text("Opening Balance (${currency.code})") },
+                    placeholder = { Text("0", color = xc.textMuted) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -680,7 +826,7 @@ private fun AccountEditorDialog(
                     onSave(
                         FinancialAccount(
                             id = existing?.id ?: "acc-${UUID.randomUUID().toString().take(6)}",
-                            name = name.ifBlank { "New Account" },
+                            name = name.trim().ifBlank { "New Account" },
                             type = type,
                             openingBalance = pkr,
                             colorHex = existing?.colorHex ?: 0xFF38BDF8L,
@@ -707,10 +853,18 @@ private fun WealthEditorDialog(
 ) {
     val xc = LocalXpendColors.current
     var gold by remember(initialGoldPkr) {
-        mutableStateOf(AuditEngine.convertFromPkr(initialGoldPkr, currency.code).toBigDecimal().stripTrailingZeros().toPlainString())
+        mutableStateOf(
+            if (initialGoldPkr > 0.0) {
+                AuditEngine.convertFromPkr(initialGoldPkr, currency.code).toBigDecimal().stripTrailingZeros().toPlainString()
+            } else ""
+        )
     }
     var loan by remember(initialLoanPkr) {
-        mutableStateOf(AuditEngine.convertFromPkr(initialLoanPkr, currency.code).toBigDecimal().stripTrailingZeros().toPlainString())
+        mutableStateOf(
+            if (initialLoanPkr > 0.0) {
+                AuditEngine.convertFromPkr(initialLoanPkr, currency.code).toBigDecimal().stripTrailingZeros().toPlainString()
+            } else ""
+        )
     }
 
     AlertDialog(
@@ -723,6 +877,7 @@ private fun WealthEditorDialog(
                     value = gold,
                     onValueChange = { gold = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     label = { Text("24K Gold Value (${currency.code})") },
+                    placeholder = { Text("0", color = xc.textMuted) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -732,6 +887,7 @@ private fun WealthEditorDialog(
                     value = loan,
                     onValueChange = { loan = it.filter { ch -> ch.isDigit() || ch == '.' } },
                     label = { Text("Personal Loan Remaining (${currency.code})") },
+                    placeholder = { Text("0", color = xc.textMuted) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -745,6 +901,90 @@ private fun WealthEditorDialog(
                     val gPkr = AuditEngine.convertToPkr(gold.toDoubleOrNull() ?: 0.0, currency.code)
                     val lPkr = AuditEngine.convertToPkr(loan.toDoubleOrNull() ?: 0.0, currency.code)
                     onSave(gPkr, lPkr)
+                }
+            ) { Text("Save") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel") }
+        }
+    )
+}
+
+@Composable
+private fun AssetItemEditorDialog(
+    existing: WealthAssetItem?,
+    currency: CurrencyOption,
+    onDismiss: () -> Unit,
+    onSave: (WealthAssetItem) -> Unit
+) {
+    val xc = LocalXpendColors.current
+    var name by remember(existing) { mutableStateOf(existing?.name ?: "") }
+    var category by remember(existing) { mutableStateOf(existing?.category ?: "24K Gold") }
+    var valueText by remember(existing) {
+        mutableStateOf(
+            if (existing != null && existing.valuePkr > 0.0) {
+                AuditEngine.convertFromPkr(existing.valuePkr, currency.code).toBigDecimal().stripTrailingZeros().toPlainString()
+            } else ""
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = xc.glassElevated,
+        title = { Text(if (existing == null) "Add Wealth Asset" else "Edit Asset", color = xc.textPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text("Asset Name") },
+                    placeholder = { Text("e.g. Gold Bar, Stock Portfolio", color = xc.textMuted) },
+                    singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = valueText,
+                    onValueChange = { valueText = it.filter { ch -> ch.isDigit() || ch == '.' } },
+                    label = { Text("Value (${currency.code})") },
+                    placeholder = { Text("0", color = xc.textMuted) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("24K Gold", "Crypto", "Stocks", "Property", "Other").forEach { cat ->
+                        val active = category == cat
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = if (active) xc.mint.copy(alpha = 0.22f) else xc.glassSubtle,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { category = cat }
+                        ) {
+                            Text(
+                                text = cat,
+                                fontSize = 9.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (active) xc.mint else xc.textSecondary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val pkrVal = AuditEngine.convertToPkr(valueText.toDoubleOrNull() ?: 0.0, currency.code)
+                    onSave(
+                        WealthAssetItem(
+                            id = existing?.id ?: "ast-${UUID.randomUUID().toString().take(6)}",
+                            name = name.trim().ifBlank { category },
+                            category = category,
+                            valuePkr = pkrVal
+                        )
+                    )
                 }
             ) { Text("Save") }
         },

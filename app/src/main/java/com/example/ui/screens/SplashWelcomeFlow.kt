@@ -137,20 +137,6 @@ fun XpendSplashScreen(
                 verticalArrangement = Arrangement.spacedBy(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = xc.glassBg,
-                    border = BorderStroke(1.dp, xc.glassBorder)
-                ) {
-                    Text(
-                        text = if (isReturningSession) "⚡ RETURNING SESSION VERIFIED" else "✨ FIRST-TIME USER EXPERIENCE",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = xc.cyan,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
-
                 Box(
                     modifier = Modifier.size(132.dp),
                     contentAlignment = Alignment.Center
@@ -283,11 +269,12 @@ fun XpendWelcomeScreen(
                         color = xc.mint.copy(alpha = 0.18f)
                     ) {
                         Text(
-                            text = "BEYOND EXPENSE TRACKING",
-                            fontSize = 10.sp,
+                            text = "Beyond Expense Tracking",
+                            fontSize = 10.5.sp,
+                            letterSpacing = 0.4.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = xc.mint,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
                         )
                     }
 
@@ -300,7 +287,7 @@ fun XpendWelcomeScreen(
                     )
 
                     Text(
-                        text = "Unify banks, mobile wallets, cash, income streams, Kamaiti, debts, and audits in one calm command center.",
+                        text = "Unify banks, mobile wallets, cash, income streams, debts, and audits in one calm command center.",
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
                         color = xc.textSecondary
@@ -312,7 +299,7 @@ fun XpendWelcomeScreen(
                     ) {
                         listOf(
                             Triple("100%", "Deterministic", xc.mint),
-                            Triple("AI + Voice", "Draft & Confirm", xc.cyan),
+                            Triple("Chat + Voice", "Draft & Confirm", xc.cyan),
                             Triple("Auditable", "CSV & Ledger", xc.purple)
                         ).forEach { (headline, sub, accent) ->
                             Column(
@@ -376,7 +363,7 @@ fun XpendIntroSlidesScreen(
                 badge = "01 / 03 • Complete Picture",
                 emoji = "🏦",
                 title = "Complete Financial Management",
-                desc = "Track net worth, liquid cash across Meezan, SadaPay & Cash, active Kamaiti pools, and liabilities without mixing transfers with income.",
+                desc = "Track net worth, liquid cash across all macro and micro bank accounts, and liabilities without mixing transfers with income.",
                 highlight = "Own-account transfers never inflate income or expenses."
             ),
             IntroSlide(
@@ -384,7 +371,7 @@ fun XpendIntroSlidesScreen(
                 emoji = "🎙️",
                 title = "Smart Chat & Voice Logging",
                 desc = "Speak or type naturally: “I spent Rs. 500 on petrol today.” Review the structured card and confirm before anything posts.",
-                highlight = "AI prepares drafts; deterministic logic updates balances."
+                highlight = "Xpend prepares drafts; deterministic logic updates balances."
             ),
             IntroSlide(
                 badge = "03 / 03 • Realistic Guidance",

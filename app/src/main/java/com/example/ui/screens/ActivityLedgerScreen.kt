@@ -232,7 +232,7 @@ fun ActivityLedgerScreen(
                             color = xc.textPrimary
                         )
                         Text(
-                            text = "Adjust filters or log a transaction via Manual, AI Chat, or Voice.",
+                            text = "Adjust filters or log a transaction via Manual, Xpend Chat, or Voice.",
                             fontSize = 11.5.sp,
                             color = xc.textSecondary
                         )

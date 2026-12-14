@@ -117,10 +117,10 @@ fun AddFinancialEventSheet(
                 EventChoiceCard("✍️", "Manual", "Full Ledger Form", xc.mint, Modifier.weight(1f).testTag("add_mode_manual")) {
                     onSelectManual()
                 }
-                EventChoiceCard("💬", "AI Chat", "Natural Text Draft", xc.purple, Modifier.weight(1f).testTag("add_mode_ai_chat")) {
+                EventChoiceCard("💬", "Xpend Chat", "Natural Text Draft", xc.purple, Modifier.weight(1f).testTag("add_mode_ai_chat")) {
                     onSelectAiChat()
                 }
-                EventChoiceCard("🎙️", "AI Voice", "Speech Transcript", xc.cyan, Modifier.weight(1f).testTag("add_mode_ai_voice")) {
+                EventChoiceCard("🎙️", "Voice", "Speech Transcript", xc.cyan, Modifier.weight(1f).testTag("add_mode_ai_voice")) {
                     onSelectAiVoice()
                 }
             }
@@ -207,7 +207,7 @@ fun ManualTxEditorModal(
         )
     }
     var titleText by remember(editingTx) { mutableStateOf(editingTx?.title ?: "") }
-    var subcategoryText by remember(editingTx) { mutableStateOf(editingTx?.subcategory ?: "General") }
+    var subcategoryText by remember(editingTx) { mutableStateOf(editingTx?.subcategory ?: "") }
     var noteText by remember(editingTx) { mutableStateOf(editingTx?.note ?: "") }
     var principalText by remember(editingTx) {
         mutableStateOf(
@@ -415,6 +415,7 @@ fun ManualTxEditorModal(
                     value = subcategoryText,
                     onValueChange = { subcategoryText = it },
                     label = { Text("Subcategory") },
+                    placeholder = { Text("e.g. Fuel, Groceries", color = xc.textMuted) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
                     modifier = Modifier.weight(1f)

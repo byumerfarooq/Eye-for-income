@@ -10,6 +10,7 @@ import com.example.data.FinanceCategory
 import com.example.data.FinanceDataSource
 import com.example.data.FinanceTransaction
 import com.example.data.FinancialAccount
+import com.example.data.IncomeStreamEntry
 import com.example.data.KamaitiGroup
 import com.example.data.MonthlyBudget
 import com.example.data.PaymentMethod
@@ -19,6 +20,8 @@ import com.example.data.StarterAccounts
 import com.example.data.StarterCategories
 import com.example.data.TxStatus
 import com.example.data.UserProfile
+import com.example.data.WealthAssetItem
+import com.example.data.XpendJsonCodec
 import com.example.data.XpendTxType
 import com.example.data.YearMonthKey
 import com.google.firebase.Timestamp
@@ -380,20 +383,21 @@ class RoomFinanceDataSource(
 
         if (dao.getFinancialAccountsOnce(userId).isEmpty()) {
             dao.upsertFinancialAccounts(
-                StarterAccounts.defaults.map { acc -> acc.toEntity(userId) }
-            )
-        }
-        if (dao.getSavingsGoalsOnce(userId).isEmpty()) {
-            dao.upsertSavingsGoals(
-                StarterAccounts.defaultGoals.map { g -> g.toEntity(userId) }
+                StarterAccounts.blankTemplates.map { acc -> acc.toEntity(userId) }
             )
         }
         if (dao.getKamaitiOnce(userId) == null) {
-            dao.upsertKamaiti(KamaitiGroup().toEntity(userId))
-        }
-        if (dao.getRecurringBillsOnce(userId).isEmpty()) {
-            dao.upsertRecurringBills(
-                StarterAccounts.defaultBills.map { b -> b.toEntity(userId) }
+            dao.upsertKamaiti(
+                KamaitiGroup(
+                    active = false,
+                    groupName = "",
+                    monthlyContribution = 0.0,
+                    totalPool = 0.0,
+                    monthsPaid = 0,
+                    totalMonths = 10,
+                    payoutMonth = "",
+                    accruedReceivable = 0.0
+                ).toEntity(userId)
             )
         }
     }
@@ -417,7 +421,10 @@ class RoomFinanceDataSource(
         includeKamaiti: Boolean,
         goldValue: Double,
         loanRemaining: Double,
-        loadSampleTransactions: Boolean
+        loadSampleTransactions: Boolean,
+        incomeStreams: List<IncomeStreamEntry>,
+        wealthAssets: List<WealthAssetItem>,
+        monthlyTargetBudget: Double
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             seedInitialDataIfNeeded(userId, fullName)
@@ -425,6 +432,24 @@ class RoomFinanceDataSource(
             val existing = dao.getProfileOnce(userId)
             val cleanName = fullName.trim().take(50).ifEmpty { existing?.displayName ?: "xpend User" }
             val safeCode = CurrencyOption.fromCode(currencyCode).code
+
+            val effectiveStreams = incomeStreams.ifEmpty {
+                buildList {
+                    if (selectedIncomes.contains("Salary") || salaryAmount > 0.0) {
+                        add(IncomeStreamEntry("Salary", salaryEmployer.trim(), salaryAmount.coerceAtLeast(0.0)))
+                    }
+                    if (selectedIncomes.contains("Freelancing") || freelanceAmount > 0.0) {
+                        add(IncomeStreamEntry("Freelancing", freelancePlatform.trim(), freelanceAmount.coerceAtLeast(0.0)))
+                    }
+                }
+            }
+            val totalIncomeEst = effectiveStreams.sumOf { it.monthlyAmount }
+            val resolvedBudget = when {
+                monthlyTargetBudget > 0.0 -> monthlyTargetBudget
+                totalIncomeEst > 0.0 -> (totalIncomeEst * 0.65).coerceAtLeast(1000.0)
+                else -> existing?.monthlyTargetBudget?.takeIf { it > 0.0 } ?: 50000.0
+            }
+
             dao.upsertProfile(
                 LocalProfileEntity(
                     userId = userId,
@@ -432,7 +457,7 @@ class RoomFinanceDataSource(
                     profileRole = occupation.trim().take(40).ifEmpty { "Salaried Professional" },
                     languageCode = existing?.languageCode ?: "en",
                     currencyCode = safeCode,
-                    monthlyTargetBudget = existing?.monthlyTargetBudget ?: 99000.0,
+                    monthlyTargetBudget = resolvedBudget,
                     seededDefaults = true,
                     country = country.trim().take(40).ifEmpty { "Pakistan" },
                     timezone = timezone.trim().take(40).ifEmpty { "Asia/Karachi" },
@@ -445,6 +470,8 @@ class RoomFinanceDataSource(
                     freelancePlatform = freelancePlatform.trim().take(60),
                     goldValue = goldValue.coerceAtLeast(0.0),
                     loanRemaining = loanRemaining.coerceAtLeast(0.0),
+                    incomeStreamsJson = XpendJsonCodec.encodeIncomeStreams(effectiveStreams),
+                    assetsJson = XpendJsonCodec.encodeWealthAssets(wealthAssets),
                     onboardingCompleted = true,
                     createdAtMillis = existing?.createdAtMillis ?: now,
                     updatedAtMillis = now
@@ -454,8 +481,12 @@ class RoomFinanceDataSource(
                 dao.deleteAllFinancialAccounts(userId)
                 dao.upsertFinancialAccounts(accounts.map { it.toEntity(userId) })
             }
-            dao.upsertSavingsGoal(primaryGoal.toEntity(userId))
-            val existingKamaiti = dao.getKamaitiOnce(userId)?.toModel() ?: KamaitiGroup()
+            dao.deleteAllSavingsGoals(userId)
+            if (primaryGoal.name.isNotBlank() || primaryGoal.targetAmount > 0.0) {
+                dao.upsertSavingsGoal(primaryGoal.toEntity(userId))
+            }
+
+            val existingKamaiti = dao.getKamaitiOnce(userId)?.toModel() ?: KamaitiGroup(active = false)
             dao.upsertKamaiti(existingKamaiti.copy(active = includeKamaiti).toEntity(userId))
 
             if (loadSampleTransactions) {
@@ -479,6 +510,56 @@ class RoomFinanceDataSource(
                     }
                 }
                 dao.upsertTransactions(sample)
+                if (primaryGoal.name.isBlank() && primaryGoal.targetAmount <= 0.0) {
+                    dao.upsertSavingsGoals(StarterAccounts.defaultGoals.map { it.toEntity(userId) })
+                }
+                dao.upsertRecurringBills(StarterAccounts.defaultBills.map { it.toEntity(userId) })
+            } else {
+                val currentKey = YearMonthKey.current()
+                val currentYm = currentKey.formatted()
+                val noonMillis = DateUtils.normalizeToLocalNoon(System.currentTimeMillis())
+                val primaryAcc = accounts.firstOrNull { it.enabled }?.id ?: "acc-meezan"
+                val incomeTxs = effectiveStreams
+                    .filter { it.monthlyAmount > 0.0 }
+                    .mapIndexed { idx, stream ->
+                        val (catId, catName) = when (stream.type) {
+                            "Salary" -> "cat_salary" to "Salary"
+                            "Freelancing" -> "cat_freelance" to "Freelancing"
+                            "Business" -> "cat_business" to "Business Draw"
+                            else -> "cat_other_income" to "Rental & Dividends"
+                        }
+                        val labelTitle = stream.label.ifBlank { stream.type }
+                        LocalTransactionEntity(
+                            id = "TX-ONB-INC-${idx + 1}-${UUID.randomUUID().toString().take(6).uppercase()}",
+                            userId = userId,
+                            amount = stream.monthlyAmount,
+                            type = EntryType.INCOME.name,
+                            xpendType = XpendTxType.INCOME.name,
+                            status = TxStatus.COMPLETED.name,
+                            categoryId = catId,
+                            categoryName = catName,
+                            subcategory = stream.type,
+                            title = "$labelTitle (${stream.type})",
+                            dateMillis = noonMillis,
+                            timeLabel = "09:00",
+                            yearMonth = currentYm,
+                            year = currentKey.year.toLong(),
+                            accountId = primaryAcc,
+                            toAccountId = null,
+                            paymentMethod = PaymentMethod.BANK.name,
+                            paymentMethodLabel = "Bank Transfer",
+                            note = "$labelTitle (${stream.type})",
+                            principalAmount = 0.0,
+                            feeAmount = 0.0,
+                            recurring = stream.type == "Salary",
+                            loan = false,
+                            createdAtMillis = now + idx,
+                            updatedAtMillis = now + idx
+                        )
+                    }
+                if (incomeTxs.isNotEmpty()) {
+                    dao.upsertTransactions(incomeTxs)
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -559,7 +640,8 @@ class RoomFinanceDataSource(
     override suspend fun updateWealthAndDebt(
         userId: String,
         goldValue: Double,
-        loanRemaining: Double
+        loanRemaining: Double,
+        assets: List<WealthAssetItem>?
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             val existing = dao.getProfileOnce(userId) ?: return@withContext Result.success(Unit)
@@ -567,6 +649,7 @@ class RoomFinanceDataSource(
                 existing.copy(
                     goldValue = goldValue.coerceAtLeast(0.0),
                     loanRemaining = loanRemaining.coerceAtLeast(0.0),
+                    assetsJson = assets?.let { XpendJsonCodec.encodeWealthAssets(it) } ?: existing.assetsJson,
                     updatedAtMillis = System.currentTimeMillis()
                 )
             )
@@ -584,6 +667,20 @@ class RoomFinanceDataSource(
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             dao.upsertFinancialAccount(account.toEntity(userId))
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteFinancialAccount(
+        userId: String,
+        accountId: String
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            dao.deleteFinancialAccount(userId, accountId)
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -994,6 +1091,8 @@ class RoomFinanceDataSource(
         freelancePlatform = freelancePlatform,
         goldValue = goldValue,
         loanRemaining = loanRemaining,
+        incomeStreamsJson = incomeStreamsJson,
+        assetsJson = assetsJson,
         onboardingCompleted = onboardingCompleted,
         createdAt = Timestamp(Date(createdAtMillis)),
         updatedAt = Timestamp(Date(updatedAtMillis))
@@ -1075,7 +1174,8 @@ class RoomFinanceDataSource(
         name = name,
         savedAmount = savedAmount,
         targetAmount = targetAmount,
-        deadline = deadline
+        deadline = deadline,
+        deadlineNote = deadlineNote
     )
 
     private fun SavingsGoal.toEntity(userId: String) = LocalSavingsGoalEntity(
@@ -1084,7 +1184,8 @@ class RoomFinanceDataSource(
         name = name,
         savedAmount = savedAmount,
         targetAmount = targetAmount,
-        deadline = deadline
+        deadline = deadline,
+        deadlineNote = deadlineNote
     )
 
     private fun LocalKamaitiEntity.toModel() = KamaitiGroup(

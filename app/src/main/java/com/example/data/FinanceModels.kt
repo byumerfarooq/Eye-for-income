@@ -5,6 +5,8 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
+import org.json.JSONArray
+import org.json.JSONObject
 
 enum class EntryType(val label: String) {
     EXPENSE("Expense"),
@@ -108,23 +110,34 @@ data class UserProfile(
     val profileRole: String = "Salaried Professional",
     val languageCode: String = "en",
     val currencyCode: String = "PKR",
-    val monthlyTargetBudget: Double = 99000.0,
+    val monthlyTargetBudget: Double = 0.0,
     val seededDefaults: Boolean = false,
     val country: String = "Pakistan",
     val timezone: String = "Asia/Karachi",
     val aiConsent: Boolean = true,
-    val entryModesCsv: String = "Manual,AI Chat,AI Voice",
-    val incomeSourcesCsv: String = "Salary,Freelancing",
-    val monthlySalaryEstimate: Double = 185000.0,
-    val monthlyFreelanceEstimate: Double = 65000.0,
-    val salaryEmployer: String = "Systems Limited",
-    val freelancePlatform: String = "Global Client Retainer",
-    val goldValue: Double = 195000.0,
-    val loanRemaining: Double = 75000.0,
+    val entryModesCsv: String = "Manual,Xpend Chat,Xpend Voice",
+    val incomeSourcesCsv: String = "",
+    val monthlySalaryEstimate: Double = 0.0,
+    val monthlyFreelanceEstimate: Double = 0.0,
+    val salaryEmployer: String = "",
+    val freelancePlatform: String = "",
+    val goldValue: Double = 0.0,
+    val loanRemaining: Double = 0.0,
+    val incomeStreamsJson: String = "[]",
+    val assetsJson: String = "[]",
     val onboardingCompleted: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
-)
+) {
+    fun parsedIncomeStreams(): List<IncomeStreamEntry> =
+        XpendJsonCodec.decodeIncomeStreams(incomeStreamsJson)
+
+    fun parsedWealthAssets(): List<WealthAssetItem> =
+        XpendJsonCodec.decodeWealthAssets(assetsJson)
+
+    fun totalAssetsValue(): Double =
+        goldValue.coerceAtLeast(0.0) + parsedWealthAssets().sumOf { it.valuePkr.coerceAtLeast(0.0) }
+}
 
 @Keep
 @IgnoreExtraProperties
@@ -235,8 +248,92 @@ data class SavingsGoal(
     val name: String,
     val savedAmount: Double,
     val targetAmount: Double,
-    val deadline: String
+    val deadline: String,
+    val deadlineNote: String = ""
 )
+
+data class IncomeStreamEntry(
+    val type: String,
+    val label: String,
+    val monthlyAmount: Double
+)
+
+data class WealthAssetItem(
+    val id: String,
+    val name: String,
+    val category: String,
+    val valuePkr: Double
+)
+
+object XpendJsonCodec {
+    fun encodeIncomeStreams(list: List<IncomeStreamEntry>): String {
+        val arr = JSONArray()
+        list.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("type", item.type)
+                    put("label", item.label)
+                    put("monthlyAmount", item.monthlyAmount)
+                }
+            )
+        }
+        return arr.toString()
+    }
+
+    fun decodeIncomeStreams(raw: String?): List<IncomeStreamEntry> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { idx ->
+                val obj = arr.optJSONObject(idx) ?: return@mapNotNull null
+                val type = obj.optString("type").trim()
+                if (type.isBlank()) return@mapNotNull null
+                IncomeStreamEntry(
+                    type = type,
+                    label = obj.optString("label").trim(),
+                    monthlyAmount = obj.optDouble("monthlyAmount", 0.0).coerceAtLeast(0.0)
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun encodeWealthAssets(list: List<WealthAssetItem>): String {
+        val arr = JSONArray()
+        list.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", item.id)
+                    put("name", item.name)
+                    put("category", item.category)
+                    put("valuePkr", item.valuePkr)
+                }
+            )
+        }
+        return arr.toString()
+    }
+
+    fun decodeWealthAssets(raw: String?): List<WealthAssetItem> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { idx ->
+                val obj = arr.optJSONObject(idx) ?: return@mapNotNull null
+                val name = obj.optString("name").trim()
+                if (name.isBlank()) return@mapNotNull null
+                WealthAssetItem(
+                    id = obj.optString("id").ifBlank { "asset_$idx" },
+                    name = name,
+                    category = obj.optString("category", "Other").ifBlank { "Other" },
+                    valuePkr = obj.optDouble("valuePkr", 0.0).coerceAtLeast(0.0)
+                )
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+}
 
 data class KamaitiGroup(
     val id: String = "kamaiti-default",
@@ -292,6 +389,13 @@ object StarterAccounts {
         FinancialAccount("acc-sadapay", "SadaPay Wallet", AccountType.WALLET, 42500.0, 0xFF38BDF8L, true, 2L),
         FinancialAccount("acc-cash", "Cash in Wallet", AccountType.CASH, 18000.0, 0xFFFBBF24L, true, 3L),
         FinancialAccount("acc-savings", "Emergency Savings Pot", AccountType.SAVINGS, 110000.0, 0xFF8B5CF6L, true, 4L)
+    )
+
+    val blankTemplates = listOf(
+        FinancialAccount("acc-meezan", "Primary Bank", AccountType.BANK, 0.0, 0xFF10E584L, true, 1L),
+        FinancialAccount("acc-sadapay", "Mobile Wallet", AccountType.WALLET, 0.0, 0xFF38BDF8L, true, 2L),
+        FinancialAccount("acc-cash", "Cash in Wallet", AccountType.CASH, 0.0, 0xFFFBBF24L, true, 3L),
+        FinancialAccount("acc-savings", "Savings Pot", AccountType.SAVINGS, 0.0, 0xFF8B5CF6L, true, 4L)
     )
 
     val defaultGoals = listOf(
@@ -433,5 +537,9 @@ data class ChatMessageItem(
     val id: String,
     val isUser: Boolean,
     val text: String,
-    val isError: Boolean = false
+    val isError: Boolean = false,
+    val errorTitle: String? = null,
+    val recoveryHint: String? = null,
+    val promptForRetry: String? = null,
+    val canParseOffline: Boolean = false
 )

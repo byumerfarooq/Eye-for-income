@@ -21,14 +21,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.ViewList
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,7 +62,6 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.HeroBalanceCard
 import com.example.ui.components.InteractiveDonutChartCanvas
 import com.example.ui.components.Wallet3DCanvas
-import com.example.ui.components.XpendTransactionRow
 import com.example.ui.i18n.LocalAppStrings
 import com.example.ui.theme.LedgerTypography
 import com.example.ui.theme.LocalXpendColors
@@ -77,10 +80,8 @@ fun HomeDashboardScreen(
     primaryGoal: SavingsGoal?,
     currency: CurrencyOption,
     financialStage: FinancialStage,
-    isGridView: Boolean,
     isolatedCategoryName: String?,
     alertsCount: Int,
-    onToggleGridView: () -> Unit,
     onToggleIsolateCategory: (String) -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
@@ -95,6 +96,7 @@ fun HomeDashboardScreen(
 ) {
     val xc = LocalXpendColors.current
     val strings = LocalAppStrings.current
+    var hideBalances by rememberSaveable { mutableStateOf(false) }
 
     val overview = (monthlyOverviewState as? UiState.Success)?.data
     val monthTxs = (monthTransactionsState as? UiState.Success)?.data.orEmpty()
@@ -162,71 +164,35 @@ fun HomeDashboardScreen(
                     }
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+                Box {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CircleShape,
                         color = xc.glassBg,
                         border = BorderStroke(1.dp, xc.glassBorder),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable(onClick = onToggleGridView)
-                            .testTag("home_view_toggle_button")
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(onClick = onOpenAlerts)
+                            .testTag("alerts_button")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = if (isGridView) Icons.Rounded.ViewList else Icons.Rounded.GridView,
-                                contentDescription = if (isGridView) strings.homeListView else strings.homeGridView,
-                                tint = xc.cyan,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (isGridView) strings.homeListView else strings.homeGridView,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = xc.textPrimary,
-                                maxLines = 1,
-                                softWrap = false
+                                imageVector = Icons.Rounded.Notifications,
+                                contentDescription = "Alerts",
+                                tint = xc.textPrimary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
-
-                    Box {
-                        Surface(
-                            shape = CircleShape,
-                            color = xc.glassBg,
-                            border = BorderStroke(1.dp, xc.glassBorder),
+                    if (alertsCount > 0) {
+                        Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .align(Alignment.TopEnd)
+                                .padding(5.dp)
+                                .size(9.dp)
                                 .clip(CircleShape)
-                                .clickable(onClick = onOpenAlerts)
-                                .testTag("alerts_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Notifications,
-                                    contentDescription = "Alerts",
-                                    tint = xc.textPrimary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-                        if (alertsCount > 0) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .padding(4.dp)
-                                    .size(9.dp)
-                                    .clip(CircleShape)
-                                    .background(xc.rose)
-                            )
-                        }
+                                .background(xc.rose)
+                        )
                     }
                 }
             }
@@ -266,16 +232,33 @@ fun HomeDashboardScreen(
                     verticalAlignment = Alignment.Top
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = "TOTAL LIQUID BALANCE",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp,
+                                color = xc.textSecondary
+                            )
+                            IconButton(
+                                onClick = { hideBalances = !hideBalances },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("home_toggle_balance_visibility")
+                            ) {
+                                Icon(
+                                    imageVector = if (hideBalances) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                    contentDescription = if (hideBalances) "Show balances" else "Hide balances",
+                                    tint = xc.textSecondary,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                            }
+                        }
                         Text(
-                            text = "TOTAL LIQUID BALANCE",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.8.sp,
-                            color = xc.textSecondary
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = AuditEngine.formatMoney(totalLiquidBalance, currency),
+                            text = if (hideBalances) "••••••" else AuditEngine.formatMoney(totalLiquidBalance, currency),
                             style = LedgerTypography.heroAmount,
                             color = xc.mint,
                             maxLines = 1,
@@ -287,8 +270,9 @@ fun HomeDashboardScreen(
                             color = (if (auditSummary.netCashMovement >= 0) xc.mint else xc.rose).copy(alpha = 0.16f)
                         ) {
                             val sign = if (auditSummary.netCashMovement >= 0) "↗ +" else "↘ "
+                            val movementLabel = if (hideBalances) "••••••" else AuditEngine.formatMoney(auditSummary.netCashMovement, currency)
                             Text(
-                                text = "$sign${AuditEngine.formatMoney(auditSummary.netCashMovement, currency)} net (${selectedMonth.shortLabel()})",
+                                text = "$sign$movementLabel net (${selectedMonth.shortLabel()})",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (auditSummary.netCashMovement >= 0) xc.mint else xc.rose,
@@ -346,19 +330,19 @@ fun HomeDashboardScreen(
             ) {
                 HomeKpiBox(
                     title = "INCOME",
-                    amount = AuditEngine.formatMoney(auditSummary.income, currency),
+                    amount = if (hideBalances) "••••••" else AuditEngine.formatMoney(auditSummary.income, currency),
                     accent = xc.mint,
                     modifier = Modifier.weight(1f)
                 )
                 HomeKpiBox(
                     title = "EXPENSES",
-                    amount = AuditEngine.formatMoney(auditSummary.expenses, currency),
+                    amount = if (hideBalances) "••••••" else AuditEngine.formatMoney(auditSummary.expenses, currency),
                     accent = xc.rose,
                     modifier = Modifier.weight(1f)
                 )
                 HomeKpiBox(
                     title = "SAVINGS",
-                    amount = AuditEngine.formatMoney(totalSavingsBalance, currency),
+                    amount = if (hideBalances) "••••••" else AuditEngine.formatMoney(totalSavingsBalance, currency),
                     accent = xc.purple,
                     modifier = Modifier.weight(1f)
                 )
@@ -429,7 +413,7 @@ fun HomeDashboardScreen(
                             color = xc.textPrimary
                         )
                         Text(
-                            text = "Log an expense manually, via AI Chat, or via Voice to see category insights.",
+                            text = "Log an expense manually, via Xpend Chat, or via Voice to see category insights.",
                             fontSize = 11.sp,
                             color = xc.textSecondary
                         )
@@ -538,87 +522,61 @@ fun HomeDashboardScreen(
             }
         }
 
-        // Expenses of the Month (Grid View or List View toggle)
+        // Expenses of the Month (Always Grid View)
         if (monthExpenseTxs.isNotEmpty()) {
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (isolatedCategoryName != null) "$isolatedCategoryName Entries" else "Month Expenses (${monthExpenseTxs.size})",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = xc.textPrimary
-                        )
-                        Text(
-                            text = if (isGridView) "Grid View" else "List View",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = xc.textSecondary
-                        )
-                    }
+                    Text(
+                        text = if (isolatedCategoryName != null) "$isolatedCategoryName Entries" else "Month Expenses (${monthExpenseTxs.size})",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = xc.textPrimary
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    if (isGridView) {
-                        val chunked = isolatedTxs.chunked(2)
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            chunked.forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    pair.forEach { tx ->
-                                        val catName = categoriesById[tx.categoryId]?.name ?: tx.categoryName
-                                        Column(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(xc.glassSubtle)
-                                                .clickable { onSelectTransaction(tx) }
-                                                .padding(10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Text(
-                                                text = tx.displayTitle(catName),
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = xc.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = catName,
-                                                fontSize = 10.sp,
-                                                color = xc.textSecondary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = "-${AuditEngine.formatMoney(tx.amount, currency)}",
-                                                style = LedgerTypography.rowAmount,
-                                                color = xc.rose
-                                            )
-                                        }
-                                    }
-                                    if (pair.size == 1) {
-                                        Spacer(modifier = Modifier.weight(1f))
+                    val chunked = isolatedTxs.chunked(2)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        chunked.forEach { pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                pair.forEach { tx ->
+                                    val catName = categoriesById[tx.categoryId]?.name ?: tx.categoryName
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(xc.glassSubtle)
+                                            .clickable { onSelectTransaction(tx) }
+                                            .padding(10.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = tx.displayTitle(catName),
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = xc.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = catName,
+                                            fontSize = 10.sp,
+                                            color = xc.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = if (hideBalances) "••••••" else "-${AuditEngine.formatMoney(tx.amount, currency)}",
+                                            style = LedgerTypography.rowAmount,
+                                            color = xc.rose
+                                        )
                                     }
                                 }
-                            }
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                            isolatedTxs.forEach { tx ->
-                                XpendTransactionRow(
-                                    tx = tx,
-                                    accountsById = accountsById,
-                                    categoriesById = categoriesById,
-                                    currency = currency,
-                                    onClick = { onSelectTransaction(tx) }
-                                )
+                                if (pair.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }

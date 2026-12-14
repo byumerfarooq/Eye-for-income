@@ -49,7 +49,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
@@ -106,6 +109,8 @@ fun AiChatScreen(
     categories: List<FinanceCategory>,
     currency: CurrencyOption,
     onSendPrompt: (String) -> Unit,
+    onRetryPrompt: (String) -> Unit,
+    onParseOffline: (String) -> Unit,
     onUpdateDraft: ((AiParsedTransactionDraft) -> AiParsedTransactionDraft) -> Unit,
     onDiscardDraft: () -> Unit,
     onConfirmDraft: () -> Unit,
@@ -183,7 +188,7 @@ fun AiChatScreen(
                 modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
             ) {
                 Text(
-                    text = "AI Assistant",
+                    text = "Xpend Chat",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = xc.textPrimary,
@@ -258,30 +263,114 @@ fun AiChatScreen(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = if (msg.isUser) Alignment.CenterEnd else Alignment.CenterStart
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = when {
-                            msg.isError -> xc.rose.copy(alpha = 0.18f)
-                            msg.isUser -> xc.purple.copy(alpha = 0.28f)
-                            else -> xc.glassBg
-                        },
-                        border = BorderStroke(
-                            1.dp,
-                            when {
-                                msg.isError -> xc.rose
-                                msg.isUser -> xc.purple
-                                else -> xc.glassBorder
+                    if (msg.isError) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = xc.rose.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, xc.rose.copy(alpha = 0.65f)),
+                            modifier = Modifier.fillMaxWidth(0.92f)
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.ErrorOutline,
+                                        contentDescription = null,
+                                        tint = xc.rose,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = msg.errorTitle ?: "Assistant Notice",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = xc.rose
+                                    )
+                                }
+                                Text(
+                                    text = msg.text,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    color = xc.textPrimary
+                                )
+                                if (!msg.recoveryHint.isNullOrBlank()) {
+                                    Text(
+                                        text = msg.recoveryHint,
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        color = xc.textSecondary
+                                    )
+                                }
+                                val retryPrompt = msg.promptForRetry
+                                if (!retryPrompt.isNullOrBlank()) {
+                                    Row(
+                                        modifier = Modifier.padding(top = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = xc.glassSubtle,
+                                            border = BorderStroke(1.dp, xc.glassBorderStrong),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .clickable(enabled = !isThinking) { onRetryPrompt(retryPrompt) }
+                                                .testTag("ai_error_retry_button")
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Icon(Icons.Rounded.Refresh, contentDescription = null, tint = xc.cyan, modifier = Modifier.size(14.dp))
+                                                Text("Retry Cloud", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
+                                            }
+                                        }
+                                        if (msg.canParseOffline) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = xc.mint.copy(alpha = 0.16f),
+                                                border = BorderStroke(1.dp, xc.mint.copy(alpha = 0.6f)),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clickable(enabled = !isThinking) { onParseOffline(retryPrompt) }
+                                                    .testTag("ai_error_offline_button")
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = xc.mint, modifier = Modifier.size(14.dp))
+                                                    Text("Parse Offline", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.mint)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
-                        ),
-                        modifier = Modifier.fillMaxWidth(0.86f)
-                    ) {
-                        Text(
-                            text = msg.text,
-                            fontSize = 12.5.sp,
-                            lineHeight = 18.sp,
-                            color = if (msg.isError) xc.rose else xc.textPrimary,
-                            modifier = Modifier.padding(12.dp)
-                        )
+                        }
+                    } else {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = if (msg.isUser) xc.purple.copy(alpha = 0.28f) else xc.glassBg,
+                            border = BorderStroke(
+                                1.dp,
+                                if (msg.isUser) xc.purple else xc.glassBorder
+                            ),
+                            modifier = Modifier.fillMaxWidth(0.86f)
+                        ) {
+                            Text(
+                                text = msg.text,
+                                fontSize = 12.5.sp,
+                                lineHeight = 18.sp,
+                                color = xc.textPrimary,
+                                modifier = Modifier.padding(12.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -723,11 +812,18 @@ fun AiVoiceScreen(
             OutlinedTextField(
                 value = transcript,
                 onValueChange = { transcript = it },
-                placeholder = { Text("e.g. Spent Rs. 1500 on groceries at Imtiaz using Meezan card") },
+                label = { Text("Transaction Phrase") },
+                placeholder = { Text("e.g. Spent Rs. 1500 on groceries using bank card", color = xc.textMuted) },
                 minLines = 3,
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = xc.inputBg,
                     unfocusedContainerColor = xc.inputBg,
+                    focusedBorderColor = xc.purple,
+                    unfocusedBorderColor = xc.glassBorderStrong,
+                    focusedLabelColor = xc.purple,
+                    unfocusedLabelColor = xc.textSecondary,
+                    cursorColor = xc.purple,
                     focusedTextColor = xc.textPrimary,
                     unfocusedTextColor = xc.textPrimary
                 ),
