@@ -1,7 +1,8 @@
 package com.example.ui
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,6 +15,8 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,26 +26,24 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.PieChart
 import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -72,12 +73,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -85,6 +93,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -117,6 +127,7 @@ import com.example.ui.i18n.stringsForLanguage
 import com.example.ui.screens.ActivityLedgerScreen
 import com.example.ui.screens.AiChatScreen
 import com.example.ui.screens.AiVoiceScreen
+import com.example.ui.screens.BudgetsScreen
 import com.example.ui.screens.CategoryAuditScreen
 import com.example.ui.screens.ExportAuditDialog
 import com.example.ui.screens.HomeDashboardScreen
@@ -136,9 +147,6 @@ import com.example.ui.sheets.ManualTxEditorModal
 import com.example.ui.sheets.ResetMonthConfirmDialog
 import com.example.ui.sheets.TxDoubleEntryAuditModal
 import com.example.ui.theme.LocalXpendColors
-import com.example.ui.theme.XpendCtaBlue
-import com.example.ui.theme.XpendCtaIndigo
-import com.example.ui.theme.XpendCtaViolet
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
@@ -155,6 +163,7 @@ private enum class PreAuthStage {
 enum class XpendRoute {
     HOME,
     ACTIVITY,
+    BUDGETS,
     AUDIT_MONTHLY,
     AUDIT_YEARLY,
     AUDIT_CATEGORY,
@@ -172,13 +181,13 @@ private enum class BottomNavTab(
 ) {
     HOME(XpendRoute.HOME, Icons.Rounded.Home, Icons.Outlined.Home, "tab_home"),
     ACTIVITY(XpendRoute.ACTIVITY, Icons.Rounded.ReceiptLong, Icons.Outlined.ReceiptLong, "tab_activity"),
-    AUDIT(XpendRoute.AUDIT_MONTHLY, Icons.Rounded.PieChart, Icons.Outlined.PieChart, "tab_audit"),
+    BUDGETS(XpendRoute.BUDGETS, Icons.Rounded.AccountBalanceWallet, Icons.Outlined.AccountBalanceWallet, "tab_budgets"),
     PROFILE(XpendRoute.PROFILE, Icons.Rounded.Person, Icons.Outlined.Person, "tab_profile");
 
     fun label(strings: AppStrings): String = when (this) {
         HOME -> strings.tabHome
         ACTIVITY -> strings.tabLedger
-        AUDIT -> strings.tabMonthly
+        BUDGETS -> strings.tabBudgets
         PROFILE -> strings.tabProfile
     }
 }
@@ -531,6 +540,7 @@ private fun XpendMainShell(
     val imeVisible = WindowInsets.isImeVisible
 
     var activeRoute by rememberSaveable { mutableStateOf(XpendRoute.HOME) }
+    var categoryBackRoute by rememberSaveable { mutableStateOf(XpendRoute.HOME) }
     var showAddChooser by remember { mutableStateOf(false) }
     var showManualEditor by remember { mutableStateOf(false) }
     var manualInitialType by remember { mutableStateOf(XpendTxType.EXPENSE) }
@@ -552,7 +562,7 @@ private fun XpendMainShell(
     BackHandler(
         enabled = !imeVisible && noOverlay && activeRoute in setOf(
             XpendRoute.ACTIVITY,
-            XpendRoute.AUDIT_MONTHLY,
+            XpendRoute.BUDGETS,
             XpendRoute.PLANNING,
             XpendRoute.PROFILE
         )
@@ -645,70 +655,21 @@ private fun XpendMainShell(
                     },
                     topBar = {
                         if (!isAiScreen) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .statusBarsPadding()
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    XpendLogoEmblem(size = 34.dp, fontSize = 18.sp, cornerRadius = 10.dp)
-                                    Column {
-                                        Text(
-                                            text = strings.brandTitle,
-                                            fontSize = 16.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            color = xc.textPrimary,
-                                            maxLines = 1
-                                        )
-                                        Text(
-                                            text = "${currency.code} • ${strings.tagline}",
-                                            fontSize = 10.sp,
-                                            color = xc.textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                            XpendFrostedTopBar(
+                                brandTitle = strings.brandTitle,
+                                subtitle = "${currency.code} • ${strings.tagline}",
+                                themeLabel = strings.themeLabel,
+                                isDarkEffective = isDarkEffective,
+                                onOpenChat = { activeRoute = XpendRoute.AI_CHAT },
+                                onToggleTheme = {
+                                    onChangeThemeMode(if (isDarkEffective) AppThemeMode.LIGHT else AppThemeMode.DARK)
                                 }
-
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(
-                                        onClick = {
-                                            activeRoute = XpendRoute.AI_CHAT
-                                        },
-                                        modifier = Modifier.testTag("top_ai_chat_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.AutoAwesome,
-                                            contentDescription = "Xpend Chat",
-                                            tint = xc.purple
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            onChangeThemeMode(if (isDarkEffective) AppThemeMode.LIGHT else AppThemeMode.DARK)
-                                        },
-                                        modifier = Modifier.testTag("theme_toggle_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isDarkEffective) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
-                                            contentDescription = strings.themeLabel,
-                                            tint = xc.textPrimary
-                                        )
-                                    }
-                                }
-                            }
+                            )
                         }
                     },
                     bottomBar = {
                         if (!useNavigationRail && !isAiScreen && !imeVisible) {
-                            XpendIosBottomBar(
+                            XpendCurvedNotchBottomBar(
                                 activeRoute = activeRoute,
                                 strings = strings,
                                 onSelectTab = { tab ->
@@ -728,8 +689,8 @@ private fun XpendMainShell(
                         if (useNavigationRail && !isAiScreen) {
                             FloatingActionButton(
                                 onClick = { showAddChooser = true },
-                                containerColor = xc.purple,
-                                contentColor = Color.White,
+                                containerColor = xc.lime,
+                                contentColor = xc.onLime,
                                 modifier = Modifier.testTag("add_entry_fab")
                             ) {
                                 Icon(Icons.Rounded.Add, contentDescription = strings.addEntryTitle)
@@ -737,16 +698,25 @@ private fun XpendMainShell(
                         }
                     }
                 ) { innerPadding ->
+                    val layoutDir = LocalLayoutDirection.current
+                    val topInset = if (!isAiScreen) innerPadding.calculateTopPadding() else 0.dp
+                    val bottomInset = if (!isAiScreen) innerPadding.calculateBottomPadding() else 0.dp
+
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(innerPadding)
+                            .padding(
+                                start = innerPadding.calculateStartPadding(layoutDir),
+                                end = innerPadding.calculateEndPadding(layoutDir)
+                            )
                             .then(if (!isAiScreen) Modifier.imePadding() else Modifier)
                     ) {
                         if (useNavigationRail) {
                             NavigationRail(
                                 containerColor = xc.navBg,
-                                modifier = Modifier.fillMaxHeight()
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(top = topInset)
                             ) {
                                 BottomNavTab.entries.forEach { tab ->
                                     val selected = isTabActive(tab, activeRoute)
@@ -805,13 +775,15 @@ private fun XpendMainShell(
                                             editingTx = null
                                             showManualEditor = true
                                         },
-                                        onOpenAudit = { activeRoute = XpendRoute.AUDIT_MONTHLY },
                                         onOpenCategoryAudit = { catName ->
+                                            categoryBackRoute = XpendRoute.HOME
                                             viewModel.openCategoryAudit(catName, isAnnualScope = false, returnToYearly = false)
                                             activeRoute = XpendRoute.AUDIT_CATEGORY
                                         },
                                         onOpenPlanning = { activeRoute = XpendRoute.PLANNING },
                                         onSelectTransaction = { inspectingTx = it },
+                                        topInset = topInset,
+                                        bottomInset = bottomInset,
                                         modifier = contentModifier
                                     )
                                 }
@@ -828,6 +800,28 @@ private fun XpendMainShell(
                                         onSelectTypeFilter = viewModel::setXpendActivityFilter,
                                         onOpenAddModal = { showAddChooser = true },
                                         onSelectTransaction = { inspectingTx = it },
+                                        topInset = topInset,
+                                        bottomInset = bottomInset,
+                                        modifier = contentModifier
+                                    )
+                                }
+
+                                XpendRoute.BUDGETS -> {
+                                    BudgetsScreen(
+                                        selectedMonth = selectedMonth,
+                                        budgetRowsState = budgetRowsState,
+                                        auditSummary = auditSummary,
+                                        monthlyTargetBudget = monthlyTarget,
+                                        currency = currency,
+                                        onPreviousMonth = viewModel::selectPreviousMonth,
+                                        onNextMonth = viewModel::selectNextMonth,
+                                        onUpdateCategoryBudget = viewModel::updateCategoryBudget,
+                                        onCopyPreviousMonth = viewModel::copyPreviousMonthBudgets,
+                                        onApplyRecurringAndLoans = viewModel::applyRecurringAndLoanDeductions,
+                                        onOpenCategoryManager = { showCategoryManager = true },
+                                        onOpenPlanning = { activeRoute = XpendRoute.PLANNING },
+                                        topInset = topInset,
+                                        bottomInset = bottomInset,
                                         modifier = contentModifier
                                     )
                                 }
@@ -847,11 +841,15 @@ private fun XpendMainShell(
                                         onSelectYearAndMonth = viewModel::selectMonth,
                                         onSwitchToYearly = { activeRoute = XpendRoute.AUDIT_YEARLY },
                                         onOpenCategoryAudit = { catName ->
+                                            categoryBackRoute = XpendRoute.AUDIT_MONTHLY
                                             viewModel.openCategoryAudit(catName, isAnnualScope = false, returnToYearly = false)
                                             activeRoute = XpendRoute.AUDIT_CATEGORY
                                         },
                                         onSelectTransaction = { inspectingTx = it },
                                         onOpenExport = { exportContext = it },
+                                        onBackToProfile = { activeRoute = XpendRoute.PROFILE },
+                                        topInset = topInset,
+                                        bottomInset = bottomInset,
                                         modifier = contentModifier
                                     )
                                 }
@@ -873,10 +871,13 @@ private fun XpendMainShell(
                                             activeRoute = XpendRoute.AUDIT_MONTHLY
                                         },
                                         onOpenCategoryAuditAnnual = { catName ->
+                                            categoryBackRoute = XpendRoute.AUDIT_YEARLY
                                             viewModel.openCategoryAudit(catName, isAnnualScope = true, returnToYearly = true)
                                             activeRoute = XpendRoute.AUDIT_CATEGORY
                                         },
                                         onOpenExport = { exportContext = it },
+                                        topInset = topInset,
+                                        bottomInset = bottomInset,
                                         modifier = contentModifier
                                     )
                                 }
@@ -896,10 +897,12 @@ private fun XpendMainShell(
                                         onUpdateFilters = viewModel::updateAuditFilters,
                                         onClearFilters = viewModel::clearAuditFilters,
                                         onBack = {
-                                            activeRoute = if (auditReturnToYearly) XpendRoute.AUDIT_YEARLY else XpendRoute.AUDIT_MONTHLY
+                                            activeRoute = if (auditReturnToYearly) XpendRoute.AUDIT_YEARLY else categoryBackRoute
                                         },
                                         onSelectTransaction = { inspectingTx = it },
                                         onOpenExport = { exportContext = it },
+                                        topInset = topInset,
+                                        bottomInset = bottomInset,
                                         modifier = contentModifier
                                     )
                                 }
@@ -923,6 +926,8 @@ private fun XpendMainShell(
                                         onSaveSavingsGoal = { goal -> viewModel.saveSavingsGoal(goal) },
                                         onDeleteSavingsGoal = { id -> viewModel.deleteSavingsGoal(id) },
                                         onSaveKamaiti = { kam -> viewModel.saveKamaiti(kam) },
+                                        topInset = topInset,
+                                        bottomInset = bottomInset,
                                         modifier = contentModifier
                                     )
                                 }
@@ -958,6 +963,8 @@ private fun XpendMainShell(
                                             activeRoute = XpendRoute.AI_CHAT
                                         },
                                         onBack = { activeRoute = XpendRoute.AI_CHAT },
+                                        accounts = accounts,
+                                        currency = currency,
                                         modifier = contentModifier
                                     )
                                 }
@@ -1001,6 +1008,8 @@ private fun XpendMainShell(
                                         onSwitchToGoogleCloud = { onSwitchToGoogleCloud(showSnackbar) },
                                         onSwitchToLocal = onSwitchToLocal,
                                         onSignOut = onSignOut,
+                                        topInset = topInset,
+                                        bottomInset = bottomInset,
                                         modifier = contentModifier
                                     )
                                 }
@@ -1166,32 +1175,233 @@ private fun XpendMainShell(
 private fun isTabActive(tab: BottomNavTab, route: XpendRoute): Boolean = when (tab) {
     BottomNavTab.HOME -> route == XpendRoute.HOME
     BottomNavTab.ACTIVITY -> route == XpendRoute.ACTIVITY
-    BottomNavTab.AUDIT -> route == XpendRoute.AUDIT_MONTHLY || route == XpendRoute.AUDIT_YEARLY || route == XpendRoute.AUDIT_CATEGORY
-    BottomNavTab.PROFILE -> route == XpendRoute.PROFILE || route == XpendRoute.PLANNING
+    BottomNavTab.BUDGETS -> route == XpendRoute.BUDGETS || route == XpendRoute.PLANNING
+    BottomNavTab.PROFILE -> route == XpendRoute.PROFILE ||
+        route == XpendRoute.AUDIT_MONTHLY ||
+        route == XpendRoute.AUDIT_YEARLY ||
+        route == XpendRoute.AUDIT_CATEGORY
 }
 
 @Composable
-private fun XpendIosBottomBar(
+private fun XpendFrostedTopBar(
+    brandTitle: String,
+    subtitle: String,
+    themeLabel: String,
+    isDarkEffective: Boolean,
+    onOpenChat: () -> Unit,
+    onToggleTheme: () -> Unit
+) {
+    val xc = LocalXpendColors.current
+    Box(modifier = Modifier.fillMaxWidth()) {
+        // Blurred translucent backdrop layer keeps foreground typography & icons crisp
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        Modifier.blur(18.dp, BlurredEdgeTreatment.Rectangle)
+                    } else {
+                        Modifier
+                    }
+                )
+                .background(xc.navBg)
+        )
+
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    XpendLogoEmblem(size = 34.dp, fontSize = 18.sp, cornerRadius = 10.dp)
+                    Column {
+                        Text(
+                            text = brandTitle,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = xc.textPrimary,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = subtitle,
+                            fontSize = 10.sp,
+                            color = xc.textSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onOpenChat,
+                        modifier = Modifier.testTag("top_ai_chat_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.Chat,
+                            contentDescription = "Quick Chat",
+                            tint = xc.mint
+                        )
+                    }
+                    IconButton(
+                        onClick = onToggleTheme,
+                        modifier = Modifier.testTag("theme_toggle_button")
+                    ) {
+                        Icon(
+                            imageVector = if (isDarkEffective) Icons.Rounded.LightMode else Icons.Rounded.DarkMode,
+                            contentDescription = themeLabel,
+                            tint = xc.textPrimary
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(thickness = 0.8.dp, color = xc.glassBorderStrong)
+        }
+    }
+}
+
+private class BottomBarNotchShape(
+    private val fabRadiusPx: Float,
+    private val cutoutMarginPx: Float,
+    private val cornerRadiusPx: Float,
+    private val notchDepthPx: Float
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density
+    ): Outline {
+        val path = buildBottomBarNotchPath(
+            width = size.width,
+            height = size.height,
+            fabRadiusPx = fabRadiusPx,
+            cutoutMarginPx = cutoutMarginPx,
+            cornerRadiusPx = cornerRadiusPx,
+            notchDepthPx = notchDepthPx
+        )
+        return Outline.Generic(path)
+    }
+}
+
+private fun appendBottomBarTopEdge(
+    path: Path,
+    width: Float,
+    height: Float,
+    fabRadiusPx: Float,
+    cutoutMarginPx: Float,
+    cornerRadiusPx: Float,
+    notchDepthPx: Float
+) {
+    val cx = width / 2f
+    val cornerR = cornerRadiusPx.coerceAtMost(width * 0.08f).coerceAtMost(height * 0.35f)
+    val notchRadius = fabRadiusPx + cutoutMarginPx
+    val shoulder = notchRadius * 0.48f
+    val outerSpread = (notchRadius + shoulder).coerceAtMost(cx - cornerR - 4f)
+    val depth = notchDepthPx.coerceAtMost(height * 0.72f)
+
+    path.moveTo(0f, cornerR)
+    path.quadraticTo(0f, 0f, cornerR, 0f)
+    path.lineTo(cx - outerSpread, 0f)
+    path.cubicTo(
+        cx - notchRadius * 0.85f, 0f,
+        cx - notchRadius * 1.05f, depth,
+        cx, depth
+    )
+    path.cubicTo(
+        cx + notchRadius * 1.05f, depth,
+        cx + notchRadius * 0.85f, 0f,
+        cx + outerSpread, 0f
+    )
+    path.lineTo(width - cornerR, 0f)
+    path.quadraticTo(width, 0f, width, cornerR)
+}
+
+private fun buildBottomBarNotchPath(
+    width: Float,
+    height: Float,
+    fabRadiusPx: Float,
+    cutoutMarginPx: Float,
+    cornerRadiusPx: Float,
+    notchDepthPx: Float
+): Path = Path().apply {
+    appendBottomBarTopEdge(
+        path = this,
+        width = width,
+        height = height,
+        fabRadiusPx = fabRadiusPx,
+        cutoutMarginPx = cutoutMarginPx,
+        cornerRadiusPx = cornerRadiusPx,
+        notchDepthPx = notchDepthPx
+    )
+    lineTo(width, height)
+    lineTo(0f, height)
+    close()
+}
+
+private fun buildBottomBarTopStrokePath(
+    width: Float,
+    height: Float,
+    fabRadiusPx: Float,
+    cutoutMarginPx: Float,
+    cornerRadiusPx: Float,
+    notchDepthPx: Float
+): Path = Path().apply {
+    appendBottomBarTopEdge(
+        path = this,
+        width = width,
+        height = height,
+        fabRadiusPx = fabRadiusPx,
+        cutoutMarginPx = cutoutMarginPx,
+        cornerRadiusPx = cornerRadiusPx,
+        notchDepthPx = notchDepthPx
+    )
+}
+
+@Composable
+private fun XpendCurvedNotchBottomBar(
     activeRoute: XpendRoute,
     strings: AppStrings,
     onSelectTab: (BottomNavTab) -> Unit,
     onOpenAddSheet: () -> Unit
 ) {
     val xc = LocalXpendColors.current
-    Box(
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    val density = LocalDensity.current
+    val fabRadiusPx = with(density) { 27.dp.toPx() }
+    val cutoutMarginPx = with(density) { 7.dp.toPx() }
+    val cornerRadiusPx = with(density) { 20.dp.toPx() }
+    val notchDepthPx = with(density) { 39.dp.toPx() }
+    val notchShape = remember(fabRadiusPx, cutoutMarginPx, cornerRadiusPx, notchDepthPx) {
+        BottomBarNotchShape(
+            fabRadiusPx = fabRadiusPx,
+            cutoutMarginPx = cutoutMarginPx,
+            cornerRadiusPx = cornerRadiusPx,
+            notchDepthPx = notchDepthPx
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxWidth()) {
         Surface(
+            shape = notchShape,
             color = xc.navBg,
             tonalElevation = 0.dp,
-            shadowElevation = 10.dp,
+            shadowElevation = 0.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 14.dp)
+                .padding(top = 22.dp)
                 .align(Alignment.BottomCenter)
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                HorizontalDivider(thickness = 0.6.dp, color = xc.glassBorder)
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1201,7 +1411,7 @@ private fun XpendIosBottomBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     listOf(BottomNavTab.HOME, BottomNavTab.ACTIVITY).forEach { tab ->
-                        IosTabItem(
+                        BotanicalTabItem(
                             tab = tab,
                             selected = isTabActive(tab, activeRoute),
                             strings = strings,
@@ -1210,11 +1420,11 @@ private fun XpendIosBottomBar(
                         )
                     }
 
-                    // Reserved spacer slot for centered floating "+" CTA
+                    // Reserved spacer slot for centered notched "+" CTA
                     Spacer(modifier = Modifier.weight(1f))
 
-                    listOf(BottomNavTab.AUDIT, BottomNavTab.PROFILE).forEach { tab ->
-                        IosTabItem(
+                    listOf(BottomNavTab.BUDGETS, BottomNavTab.PROFILE).forEach { tab ->
+                        BotanicalTabItem(
                             tab = tab,
                             selected = isTabActive(tab, activeRoute),
                             strings = strings,
@@ -1223,17 +1433,33 @@ private fun XpendIosBottomBar(
                         )
                     }
                 }
+
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    val strokePath = buildBottomBarTopStrokePath(
+                        width = size.width,
+                        height = size.height,
+                        fabRadiusPx = fabRadiusPx,
+                        cutoutMarginPx = cutoutMarginPx,
+                        cornerRadiusPx = cornerRadiusPx,
+                        notchDepthPx = notchDepthPx
+                    )
+                    drawPath(
+                        path = strokePath,
+                        color = xc.glassBorderStrong,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+                }
             }
         }
 
-        // Unclipped raised center glowing "+" FAB
+        // Raised center "+" FAB sitting cleanly inside the curved cutout
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .size(54.dp)
-                .shadow(16.dp, CircleShape, ambientColor = XpendCtaViolet, spotColor = XpendCtaViolet)
+                .shadow(8.dp, CircleShape, ambientColor = xc.glassBorderStrong, spotColor = xc.glassBorderStrong)
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(XpendCtaViolet, XpendCtaIndigo, XpendCtaBlue)))
+                .background(xc.lime)
                 .clickable(onClick = onOpenAddSheet)
                 .testTag("add_entry_fab"),
             contentAlignment = Alignment.Center
@@ -1241,7 +1467,7 @@ private fun XpendIosBottomBar(
             Icon(
                 imageVector = Icons.Rounded.Add,
                 contentDescription = strings.addEntryTitle,
-                tint = Color.White,
+                tint = xc.onLime,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -1249,7 +1475,7 @@ private fun XpendIosBottomBar(
 }
 
 @Composable
-private fun IosTabItem(
+private fun BotanicalTabItem(
     tab: BottomNavTab,
     selected: Boolean,
     strings: AppStrings,
@@ -1257,7 +1483,6 @@ private fun IosTabItem(
     modifier: Modifier = Modifier
 ) {
     val xc = LocalXpendColors.current
-    val tint = if (selected) xc.purple else xc.textSecondary
     val interactionSource = remember { MutableInteractionSource() }
     val label = tab.label(strings)
 
@@ -1270,23 +1495,31 @@ private fun IosTabItem(
                 role = Role.Tab,
                 onClick = onClick
             )
-            .padding(vertical = 5.dp)
+            .padding(vertical = 4.dp)
             .testTag(tab.tag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-            contentDescription = label,
-            tint = tint,
-            modifier = Modifier.size(23.dp)
-        )
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (selected) xc.lime else Color.Transparent)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                contentDescription = label,
+                tint = if (selected) xc.onLime else xc.textSecondary,
+                modifier = Modifier.size(21.dp)
+            )
+        }
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             fontSize = 10.5.sp,
             fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-            color = tint,
+            color = if (selected) xc.textPrimary else xc.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

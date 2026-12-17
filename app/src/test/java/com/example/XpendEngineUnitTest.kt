@@ -206,4 +206,49 @@ class XpendEngineUnitTest {
         )
         assertEquals(455000.0, netWorth, 0.01)
     }
+
+    @Test
+    fun `offline parser handles shorthand amounts transfers missing numbers and currencies`() {
+        val accounts = listOf(
+            FinancialAccount("acc-bank", "HBL Current", AccountType.BANK, 50000.0, 0xFF10E584L),
+            FinancialAccount("acc-wallet", "NayaPay Wallet", AccountType.WALLET, 10000.0, 0xFF38BDF8L),
+            FinancialAccount("acc-cash", "Cash in Hand", AccountType.CASH, 5000.0, 0xFFFBBF24L)
+        )
+        val categories = listOf(
+            FinanceCategory(id = "cat_food", name = "Food & Dining", type = EntryType.EXPENSE.name),
+            FinanceCategory(id = "cat_salary", name = "Salary", type = EntryType.INCOME.name)
+        )
+
+        val transferDraft = AuditEngine.parseNaturalLanguageOfflineFallback(
+            input = "Moved 15k from HBL to NayaPay",
+            accounts = accounts,
+            categories = categories,
+            currencyCode = "PKR"
+        )
+        assertEquals(XpendTxType.TRANSFER, transferDraft.type)
+        assertEquals(15000.0, transferDraft.amount, 0.01)
+        assertEquals("acc-bank", transferDraft.accountId)
+        assertEquals("acc-wallet", transferDraft.toAccountId)
+
+        val missingAmtDraft = AuditEngine.parseNaturalLanguageOfflineFallback(
+            input = "Lunch with friends from Cash",
+            accounts = accounts,
+            categories = categories,
+            currencyCode = "PKR"
+        )
+        assertEquals(0.0, missingAmtDraft.amount, 0.01)
+        assertEquals("acc-cash", missingAmtDraft.accountId)
+        assertEquals("Food & Dining", missingAmtDraft.category)
+        assertTrue(missingAmtDraft.confidenceLabel.contains("Missing"))
+        assertTrue(transferDraft.id != missingAmtDraft.id)
+
+        val usdDraft = AuditEngine.parseNaturalLanguageOfflineFallback(
+            input = "Spent $20 on groceries",
+            accounts = accounts,
+            categories = categories,
+            currencyCode = "USD"
+        )
+        assertEquals(AuditEngine.convertToPkr(20.0, "USD"), usdDraft.amount, 0.01)
+        assertEquals("Food & Dining", usdDraft.category)
+    }
 }

@@ -4,7 +4,7 @@ import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.Content
 import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.Schema
@@ -23,46 +23,48 @@ import org.json.JSONObject
 /**
  * Gemini-powered AI Financial Draft & Insight Assistant backed by Firebase AI Logic.
  * - Uses `gemini-4-hydrogen` (ThinkingLevel.LOW) primary + `gemini-3.5-flash-lite` (ThinkingLevel.MINIMAL) failover.
+ * - Supports multi-turn conversation history, active currency conversion, and dynamic user categories/accounts.
  * - Never posts transactions automatically: produces a structured [AiParsedTransactionDraft] for user confirmation.
  */
 class AiAssistantRepository {
 
     private val draftSchema = Schema.obj(
         properties = mapOf(
-            "assistantReply" to Schema.string(description = "Brief friendly response to the user"),
-            "hasTransaction" to Schema.boolean(description = "True if the user message describes a financial transaction"),
+            "assistantReply" to Schema.string(description = "Brief helpful reply to the user"),
+            "hasTransaction" to Schema.boolean(description = "True if the user message describes or refines a financial transaction"),
             "txType" to Schema.enumeration(
                 values = listOf("EXPENSE", "INCOME", "TRANSFER", "SAVINGS", "INVESTMENT", "LOAN_REPAYMENT"),
                 description = "Transaction type"
             ),
-            "amount" to Schema.double(description = "Positive numeric amount in PKR"),
-            "category" to Schema.string(description = "Matching xpend category name"),
+            "amount" to Schema.double(description = "Numeric amount in the user's active display currency (0.0 if missing)"),
+            "category" to Schema.string(description = "Best matching xpend category name"),
             "subcategory" to Schema.string(description = "Short subcategory label"),
             "title" to Schema.string(description = "Short human-readable merchant or entry description"),
-            "accountHint" to Schema.string(description = "Mentioned account keyword e.g. Meezan, SadaPay, Cash, Savings"),
+            "accountHint" to Schema.string(description = "Source account name or keyword mentioned by user"),
+            "toAccountHint" to Schema.string(description = "Destination account name for TRANSFER or SAVINGS if mentioned"),
             "paymentMethod" to Schema.string(description = "Payment method label e.g. Cash, Wallet, Bank Transfer, Debit Card"),
             "confidence" to Schema.string(description = "Short confidence badge")
         ),
-        optionalProperties = listOf("accountHint", "paymentMethod", "confidence")
+        optionalProperties = listOf("accountHint", "toAccountHint", "paymentMethod", "confidence")
     )
 
     private val systemPrompt = content {
         text(
             """
             You are the xpend financial copilot for Pakistan-first & global personal finance.
-            Your job is to understand natural English or Roman Urdu financial statements
-            (e.g. "I spent Rs 500 on petrol today from Cash", "Received 45000 freelance payment in SadaPay",
-            "Moved 15000 from Meezan to SadaPay", "Meri salary 185000 aayi") and prepare a structured JSON draft.
-            Match categories from: Housing, Food & Dining, Transport, Travel, Shopping, Bills & Utilities, Health,
-            Salary, Freelancing, Business Draw, Rental & Dividends, Own Transfer, Emergency Fund, Gold & Funds, Personal Loan.
-            Never fabricate numbers if an amount is missing (use a sensible placeholder and say Please Verify in confidence).
-            If the user asks a general budgeting question without logging a transaction, set hasTransaction=false and answer concisely in assistantReply.
+            Understand natural English, Roman Urdu, or voice-dictated financial statements
+            (e.g. "Spent 500 on petrol today from Cash", "Received 45000 freelance payment in SadaPay",
+            "Moved 15000 from Meezan to SadaPay", "Meri salary 185000 aayi", or follow-up edits like "make it 2000 from Cash").
+            Always interpret amounts in the user's active currency specified in the prompt unless another currency is explicitly stated.
+            Match categories against the active categories list provided in the prompt.
+            If no amount was mentioned at all, set amount to 0.0 and confidence to "Please Verify Amount" instead of guessing.
+            If the user asks a general financial or budget question without logging or editing a transaction, set hasTransaction=false and answer clearly in assistantReply.
             """.trimIndent()
         )
     }
 
     private fun createStructuredModel(modelName: String, level: ThinkingLevel): GenerativeModel =
-        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+        Firebase.ai.generativeModel(
             modelName = modelName,
             generationConfig = generationConfig {
                 responseMimeType = "application/json"
@@ -125,7 +127,11 @@ class AiAssistantRepository {
     suspend fun parsePromptWithGemini(
         userPrompt: String,
         accounts: List<FinancialAccount>,
-        contextSummary: String
+        categories: List<FinanceCategory>,
+        currencyCode: String,
+        contextSummary: String,
+        recentMessages: List<ChatMessageItem> = emptyList(),
+        currentDraft: AiParsedTransactionDraft? = null
     ): Result<AiParseResponse> {
         val cleanInput = userPrompt.trim()
         if (cleanInput.isEmpty()) {
@@ -134,15 +140,41 @@ class AiAssistantRepository {
 
         return try {
             val accountNames = accounts.joinToString(", ") { "${it.id}: ${it.name} (${it.type.name})" }
+            val categoryNames = categories.map { it.name }.distinct().ifEmpty {
+                listOf(
+                    "Housing", "Food & Dining", "Transport", "Travel", "Shopping",
+                    "Bills & Utilities", "Health", "Salary", "Freelancing",
+                    "Own Transfer", "Emergency Fund", "Gold & Funds", "Personal Loan"
+                )
+            }.joinToString(", ")
+
+            val draftSummary = currentDraft?.let { d ->
+                val displayAmt = AuditEngine.convertFromPkr(d.amount, currencyCode)
+                "Pending draft currently open: type=${d.type.name}, amount=$displayAmt $currencyCode, category=${d.category}, title=${d.title}, accountId=${d.accountId}"
+            } ?: "No draft currently open."
+
             val fullPrompt = """
+                Active currency: $currencyCode
                 Active user accounts: [$accountNames]
+                Active categories: [$categoryNames]
                 Financial snapshot: $contextSummary
+                $draftSummary
                 User input: "$cleanInput"
             """.trimIndent()
 
+            val chatHistory: List<Content> = recentMessages
+                .filter { !it.isError && it.id != "ai_welcome" }
+                .takeLast(6)
+                .map { msg ->
+                    content(role = if (msg.isUser) "user" else "model") {
+                        text(msg.text)
+                    }
+                }
+
             val jsonString = runWithFallback { model ->
+                val chat = model.startChat(history = chatHistory)
                 val buffer = StringBuilder()
-                model.generateContentStream(fullPrompt).collect { chunk ->
+                chat.sendMessageStream(fullPrompt).collect { chunk ->
                     val delta = chunk.text
                     if (!delta.isNullOrEmpty()) {
                         buffer.append(delta)
@@ -164,34 +196,52 @@ class AiAssistantRepository {
             }
 
             val txType = XpendTxType.fromRaw(obj.optString("txType", "EXPENSE"))
-            val amount = obj.optDouble("amount", 0.0).coerceAtLeast(1.0)
-            val category = obj.optString("category", "Food & Dining").ifBlank { "Food & Dining" }
+            val rawAmountInUserCurrency = obj.optDouble("amount", 0.0).coerceAtLeast(0.0)
+            val amountPkr = if (currencyCode == "PKR") {
+                rawAmountInUserCurrency
+            } else {
+                AuditEngine.convertToPkr(rawAmountInUserCurrency, currencyCode)
+            }
+            val defaultCat = when (txType) {
+                XpendTxType.INCOME -> "Salary"
+                XpendTxType.TRANSFER -> "Own Transfer"
+                XpendTxType.SAVINGS -> "Emergency Fund"
+                XpendTxType.INVESTMENT -> "Gold & Funds"
+                XpendTxType.LOAN_REPAYMENT -> "Personal Loan"
+                XpendTxType.EXPENSE -> "Food & Dining"
+            }
+            val category = obj.optString("category", defaultCat).ifBlank { defaultCat }
             val subcategory = obj.optString("subcategory", "General").ifBlank { "General" }
             val title = obj.optString("title", cleanInput.take(48)).ifBlank { cleanInput.take(48) }
-            val accountHint = obj.optString("accountHint", "").lowercase()
+            val accountHint = obj.optString("accountHint", "").trim().lowercase()
+            val toAccountHint = obj.optString("toAccountHint", "").trim().lowercase()
             val methodLabel = obj.optString("paymentMethod", "Wallet").ifBlank { "Wallet" }
-            val confidence = obj.optString("confidence", "Gemini Verified Draft")
+            val confidence = obj.optString(
+                "confidence",
+                if (rawAmountInUserCurrency <= 0.0) "Please Verify Amount" else "Gemini Verified Draft"
+            )
 
             val fallbackAcc = accounts.firstOrNull()?.id ?: "acc-meezan"
-            val matchedAccount = accounts.firstOrNull {
-                val n = it.name.lowercase()
-                accountHint.isNotBlank() && (n.contains(accountHint) || it.id.lowercase().contains(accountHint))
-            }?.id ?: fallbackAcc
+            val matchedAccount = findAccountByHint(accounts, accountHint)?.id ?: fallbackAcc
 
             val toAccount = if (txType == XpendTxType.TRANSFER || txType == XpendTxType.SAVINGS) {
-                if (txType == XpendTxType.SAVINGS) {
-                    accounts.firstOrNull { it.type == AccountType.SAVINGS }?.id
+                val hintedDest = findAccountByHint(accounts.filter { it.id != matchedAccount }, toAccountHint)?.id
+                hintedDest ?: if (txType == XpendTxType.SAVINGS) {
+                    accounts.firstOrNull { it.type == AccountType.SAVINGS && it.id != matchedAccount }?.id
+                        ?: accounts.firstOrNull { it.id != matchedAccount }?.id
                 } else {
                     accounts.firstOrNull { it.id != matchedAccount }?.id
                 }
-            } else null
+            } else {
+                null
+            }
 
             Result.success(
                 AiParseResponse(
                     replyText = reply,
                     draft = AiParsedTransactionDraft(
                         type = txType,
-                        amount = amount,
+                        amount = amountPkr,
                         category = category,
                         subcategory = subcategory,
                         title = title,
@@ -211,6 +261,21 @@ class AiAssistantRepository {
         } catch (e: Exception) {
             Log.e(TAG, "Gemini AI Log failure", e)
             Result.failure(e)
+        }
+    }
+
+    private fun findAccountByHint(accounts: List<FinancialAccount>, hint: String): FinancialAccount? {
+        if (hint.isBlank()) return null
+        val direct = accounts.firstOrNull {
+            val n = it.name.lowercase()
+            n.contains(hint) || hint.contains(n) || it.id.lowercase().contains(hint)
+        }
+        if (direct != null) return direct
+        val hintTokens = hint.split(Regex("\\s+")).filter { it.length >= 3 }
+        if (hintTokens.isEmpty()) return null
+        return accounts.firstOrNull { acc ->
+            val lowerName = acc.name.lowercase()
+            hintTokens.any { lowerName.contains(it) } || acc.type.name.lowercase() in hintTokens
         }
     }
 

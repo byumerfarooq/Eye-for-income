@@ -30,9 +30,9 @@ object XpendErrorMapper {
             "app check" in raw || "attestation" in raw || "firebaseappcheck" in raw ||
                 ("403" in raw && ("token" in raw || "permission" in raw || "forbidden" in raw)) -> {
                 UiErrorInfo(
-                    title = "Cloud AI Verification Unavailable",
-                    userMessage = "Cloud AI attestation isn't active on this build right now. Your ledger is safe — use Parse Offline to draft this entry immediately.",
-                    recoveryHint = "Tap \"Parse Offline\" below to extract amount & category locally, or retry once connected.",
+                    title = "Quick Chat Unavailable",
+                    userMessage = "Online chat parsing isn't active right now. Your records are safe — use Add Offline to prepare this entry right away.",
+                    recoveryHint = "Tap \"Add Offline\" below to fill out the entry automatically, or try again later.",
                     isAppCheckIssue = true,
                     isRetryable = true
                 )
@@ -40,9 +40,9 @@ object XpendErrorMapper {
             root is QuotaExceededException || "quota" in raw || "rate limit" in raw ||
                 "resource_exhausted" in raw || "429" in raw || "too many requests" in raw -> {
                 UiErrorInfo(
-                    title = "Cloud AI Busy",
-                    userMessage = "Cloud AI hit a temporary capacity limit. Retry in a few seconds or draft it offline right away.",
-                    recoveryHint = "Use \"Parse Offline\" for instant local drafting.",
+                    title = "Quick Chat Busy",
+                    userMessage = "Quick Chat is busy right now. Try again in a few seconds or add it offline right away.",
+                    recoveryHint = "Use \"Add Offline\" to fill out the entry immediately.",
                     isRetryable = true
                 )
             }
@@ -50,9 +50,9 @@ object XpendErrorMapper {
                 root is SocketTimeoutException || "timed out" in raw || "timeout" in raw ||
                 "deadline exceeded" in raw -> {
                 UiErrorInfo(
-                    title = "Request Timed Out",
-                    userMessage = "Cloud AI took too long to respond. Check your internet connection or parse the entry offline.",
-                    recoveryHint = "Tap \"Retry Cloud\" or \"Parse Offline\".",
+                    title = "Connection Timed Out",
+                    userMessage = "Quick Chat took too long to respond. Check your connection or add the entry offline.",
+                    recoveryHint = "Tap \"Try Again\" or \"Add Offline\".",
                     isRetryable = true
                 )
             }
@@ -61,32 +61,32 @@ object XpendErrorMapper {
                 "network" in raw && "unavailable" in raw -> {
                 UiErrorInfo(
                     title = "No Internet Connection",
-                    userMessage = "You appear to be offline. Connect to Wi-Fi or mobile data for Cloud AI, or parse locally right now.",
-                    recoveryHint = "Offline Quick Parse works without internet.",
+                    userMessage = "You appear to be offline. Connect to Wi-Fi or mobile data, or add this entry offline right now.",
+                    recoveryHint = "Offline Quick Add works without internet.",
                     isRetryable = true
                 )
             }
             root is ServerException || "503" in raw || "504" in raw || "overloaded" in raw || "unavailable" in raw -> {
                 UiErrorInfo(
-                    title = "Cloud Service Temporarily Unavailable",
-                    userMessage = "The AI service is experiencing brief downtime. Retry shortly or draft this entry offline.",
-                    recoveryHint = "Your prompt was kept so you can retry or parse offline in one tap.",
+                    title = "Service Temporarily Unavailable",
+                    userMessage = "Quick Chat is taking a short break. Try again shortly or add this entry offline.",
+                    recoveryHint = "Your text was kept so you can try again or add offline in one tap.",
                     isRetryable = true
                 )
             }
             root is IllegalArgumentException -> {
                 UiErrorInfo(
-                    title = "Invalid Prompt",
+                    title = "Invalid Entry",
                     userMessage = root.message?.takeIf { it.isNotBlank() }
-                        ?: "Please type or speak a clear expense, income, or transfer phrase.",
+                        ?: "Please type or speak a clear expense, income, or transfer.",
                     isRetryable = false
                 )
             }
             else -> {
                 UiErrorInfo(
-                    title = "Could Not Reach Cloud AI",
-                    userMessage = "Something interrupted the cloud assistant. You can retry or parse this phrase offline.",
-                    recoveryHint = "Tap \"Parse Offline\" to continue without waiting.",
+                    title = "Could Not Reach Quick Chat",
+                    userMessage = "Something interrupted Quick Chat. You can try again or add this entry offline.",
+                    recoveryHint = "Tap \"Add Offline\" to continue without waiting.",
                     isRetryable = true
                 )
             }

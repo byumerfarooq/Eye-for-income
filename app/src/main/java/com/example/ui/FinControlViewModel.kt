@@ -113,7 +113,7 @@ class FinControlViewModel(
             ChatMessageItem(
                 id = "ai_welcome",
                 isUser = false,
-                text = "Assalam-o-Alaikum! Tell me what you spent, earned, or transferred (e.g. \"I spent Rs. 500 on petrol today from Cash\" or \"Received 45000 freelance payment in SadaPay\"). I will prepare a structured draft for your confirmation."
+                text = "Assalam-o-Alaikum! Tell me what you spent, earned, or moved (e.g. \"Spent Rs. 500 on petrol from Cash\" or \"Received 45000 freelance payment in SadaPay\"). I will prepare an entry for you to confirm."
             )
         )
     )
@@ -621,7 +621,7 @@ class FinControlViewModel(
                     _selectedMonth.value = current
                     _selectedAnnualYear.value = current.year
                 }
-                _messages.tryEmit("Command center initialized!")
+                _messages.tryEmit("Your setup is ready!")
                 onComplete()
             }.onFailure { err ->
                 _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "finish onboarding"))
@@ -646,9 +646,10 @@ class FinControlViewModel(
 
     fun sendAiPrompt(promptText: String) {
         val clean = promptText.trim()
-        if (clean.isEmpty()) return
+        if (clean.isEmpty() || _isAiThinking.value) return
 
-        _aiMessages.value = _aiMessages.value + ChatMessageItem(
+        val priorHistory = _aiMessages.value
+        _aiMessages.value = priorHistory + ChatMessageItem(
             id = "u_${UUID.randomUUID().toString().take(8)}",
             isUser = true,
             text = clean
@@ -660,13 +661,13 @@ class FinControlViewModel(
             return
         }
 
-        executeCloudAiPrompt(clean)
+        executeCloudAiPrompt(clean, priorHistory)
     }
 
     fun retryAiPrompt(promptText: String) {
         val clean = promptText.trim()
         if (clean.isEmpty() || _isAiThinking.value) return
-        executeCloudAiPrompt(clean)
+        executeCloudAiPrompt(clean, _aiMessages.value)
     }
 
     fun parsePromptOfflineNow(promptText: String, showOfflineReasonPrefix: Boolean = false) {
@@ -680,9 +681,9 @@ class FinControlViewModel(
         )
         _pendingAiDraft.value = draft
         val msgText = if (showOfflineReasonPrefix) {
-            "Prepared an offline quick draft because cloud parsing is disabled in Preferences. Review & Confirm below."
+            "Prepared an offline draft because smart text parsing is turned off in Settings. Review & confirm below."
         } else {
-            "Prepared a local quick-parse draft for \"$clean\". Review & Confirm the amount and category below."
+            "Prepared an offline draft for \"$clean\". Review & confirm the amount and category below."
         }
         _aiMessages.value = _aiMessages.value + ChatMessageItem(
             id = "a_${UUID.randomUUID().toString().take(8)}",
@@ -691,15 +692,25 @@ class FinControlViewModel(
         )
     }
 
-    private fun executeCloudAiPrompt(cleanPrompt: String) {
+    private fun executeCloudAiPrompt(
+        cleanPrompt: String,
+        historySnapshot: List<ChatMessageItem>
+    ) {
         viewModelScope.launch {
             _isAiThinking.value = true
+            val curr = currencyOption.value
             val sum = currentMonthAuditSummary.value
-            val summaryText = "Income=${sum.income} PKR, Expenses=${sum.expenses} PKR, LiquidBalance=${totalLiquidBalance.value} PKR"
+            val summaryText = "Income=${AuditEngine.formatMoney(sum.income, curr)}, " +
+                "Expenses=${AuditEngine.formatMoney(sum.expenses, curr)}, " +
+                "LiquidBalance=${AuditEngine.formatMoney(totalLiquidBalance.value, curr)}"
             val result = aiRepository.parsePromptWithGemini(
                 userPrompt = cleanPrompt,
                 accounts = financialAccounts.value,
-                contextSummary = summaryText
+                categories = activeCategories.value,
+                currencyCode = curr.code,
+                contextSummary = summaryText,
+                recentMessages = historySnapshot,
+                currentDraft = _pendingAiDraft.value
             )
             _isAiThinking.value = false
             result.onSuccess { response ->
@@ -737,17 +748,32 @@ class FinControlViewModel(
 
     fun confirmPendingAiDraft(onPosted: () -> Unit = {}) {
         val draft = _pendingAiDraft.value ?: return
-        val catObj = activeCategories.value.firstOrNull {
-            it.name.equals(draft.category, ignoreCase = true)
-        } ?: activeCategories.value.firstOrNull()
         val entryType = if (draft.type == XpendTxType.INCOME) EntryType.INCOME else EntryType.EXPENSE
+        val matchingByNameAndType = activeCategories.value.firstOrNull {
+            it.name.equals(draft.category, ignoreCase = true) && it.entryType() == entryType
+        } ?: activeCategories.value.firstOrNull {
+            it.name.equals(draft.category, ignoreCase = true)
+        }
+        val resolvedCategoryId = matchingByNameAndType?.id ?: when (draft.type) {
+            XpendTxType.TRANSFER -> "cat_transfer"
+            XpendTxType.SAVINGS -> "cat_savings"
+            XpendTxType.INVESTMENT -> "cat_invest"
+            XpendTxType.LOAN_REPAYMENT -> "cat_loan"
+            XpendTxType.INCOME -> activeCategories.value.firstOrNull { it.entryType() == EntryType.INCOME }?.id ?: "cat_salary"
+            XpendTxType.EXPENSE -> activeCategories.value.firstOrNull { it.entryType() == EntryType.EXPENSE }?.id ?: "cat_other"
+        }
         val pm = when {
             draft.paymentMethodLabel.contains("Cash", true) -> PaymentMethod.CASH
             draft.paymentMethodLabel.contains("Card", true) -> PaymentMethod.CARD
             draft.paymentMethodLabel.contains("Bank", true) -> PaymentMethod.BANK
             else -> PaymentMethod.WALLET
         }
-        val targetMillis = DateUtils.firstDayNoonMillis(_selectedMonth.value) + (11L * 86_400_000L)
+        val nowMillis = System.currentTimeMillis()
+        val targetMillis = if (_selectedMonth.value == YearMonthKey.current()) {
+            nowMillis
+        } else {
+            DateUtils.shiftDayIntoMonth(nowMillis, _selectedMonth.value)
+        }
 
         saveTransaction(
             existingId = null,
@@ -755,7 +781,7 @@ class FinControlViewModel(
             type = entryType,
             xpendType = draft.type,
             status = TxStatus.COMPLETED,
-            categoryId = catObj?.id ?: "cat_other",
+            categoryId = resolvedCategoryId,
             categoryName = draft.category,
             subcategory = draft.subcategory,
             title = draft.title,
@@ -774,7 +800,7 @@ class FinControlViewModel(
             _aiMessages.value = _aiMessages.value + ChatMessageItem(
                 id = "ok_${UUID.randomUUID().toString().take(8)}",
                 isUser = false,
-                text = "Confirmed & posted to Double-Entry Ledger."
+                text = "Saved to your activity!"
             )
             onPosted()
         }
@@ -836,7 +862,7 @@ class FinControlViewModel(
             ).onSuccess {
                 _selectedMonth.value = YearMonthKey.fromMillis(dateMillis)
                 _selectedAnnualYear.value = DateUtils.yearFromMillis(dateMillis)
-                _messages.tryEmit(if (existingId == null) "Posted to Double-Entry Ledger" else "Entry updated")
+                _messages.tryEmit(if (existingId == null) "Transaction saved" else "Entry updated")
                 onComplete()
             }.onFailure { err ->
                 _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "save entry"))

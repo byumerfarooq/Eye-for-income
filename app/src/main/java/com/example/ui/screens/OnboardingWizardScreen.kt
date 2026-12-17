@@ -151,7 +151,7 @@ fun OnboardingWizardScreen(
     var timezone by rememberSaveable { mutableStateOf("Asia/Karachi") }
     var occupation by rememberSaveable { mutableStateOf("Salaried Professional") }
     var aiConsent by rememberSaveable { mutableStateOf(true) }
-    val entryModes = remember { mutableStateListOf("Manual", "Xpend Chat", "Xpend Voice") }
+    val entryModes = remember { mutableStateListOf("Manual", "Quick Chat", "Voice") }
 
     // Step 2 — Dynamic income streams (all 5 chips editable) + Dynamic Liquid Accounts
     val incomeSourceTypes = remember { listOf("Salary", "Freelancing", "Business", "Rental", "Pocket Money") }
@@ -287,13 +287,13 @@ fun OnboardingWizardScreen(
                 when (step) {
                     1 -> {
                         Text(
-                            text = "Personalize your ledger",
+                            text = "Personalize your account",
                             fontSize = 21.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = xc.textPrimary
                         )
                         Text(
-                            text = "Tell xpend where you operate so dashboards & audits adapt to you.",
+                            text = "Tell xpend your currency and location so your budgets fit right in.",
                             fontSize = 12.sp,
                             color = xc.textSecondary
                         )
@@ -420,7 +420,7 @@ fun OnboardingWizardScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    listOf("Manual", "Xpend Chat", "Xpend Voice").forEach { mode ->
+                                    listOf("Manual", "Quick Chat", "Voice").forEach { mode ->
                                         val checked = mode in entryModes
                                         FilterChip(
                                             selected = checked,
@@ -443,9 +443,9 @@ fun OnboardingWizardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                        Text("Xpend Smart Draft Parsing", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
+                                        Text("Smart Text & Voice Entry", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
                                         Text(
-                                            "Xpend parses chat & voice into reviewable drafts; you always confirm before posting.",
+                                            "Turns chat or voice notes into ready-to-save entries; you always confirm first.",
                                             fontSize = 10.5.sp,
                                             color = xc.textSecondary
                                         )
@@ -873,13 +873,13 @@ fun OnboardingWizardScreen(
                                     )
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Load Rich 2025–2026 Audit Sample Dataset",
+                                            text = "Load Sample 2025–2026 Data",
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = xc.textPrimary
                                         )
                                         Text(
-                                            text = "Optional: load sample records instead of starting with a clean ledger",
+                                            text = "Optional: start with sample transactions instead of an empty account",
                                             fontSize = 10.5.sp,
                                             color = xc.textSecondary
                                         )

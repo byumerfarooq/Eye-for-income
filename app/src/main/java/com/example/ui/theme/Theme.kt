@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -14,65 +13,65 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val XpendLightColorScheme = lightColorScheme(
-    primary = XpendLightPurple,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFEDE9FE),
-    onPrimaryContainer = Color(0xFF4C1D95),
-    secondary = XpendLightCyan,
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE0F2FE),
-    onSecondaryContainer = Color(0xFF0C4A6E),
-    tertiary = XpendLightMint,
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFD1FAE5),
-    onTertiaryContainer = Color(0xFF065F46),
-    error = XpendLightRose,
-    onError = Color.White,
-    errorContainer = Color(0xFFFFE4E6),
-    onErrorContainer = Color(0xFF881337),
-    background = XpendLightCanvas,
-    onBackground = XpendLightTextPrimary,
-    surface = Color.White,
-    onSurface = XpendLightTextPrimary,
-    surfaceVariant = Color(0xFFE2E8F0),
-    onSurfaceVariant = XpendLightTextSecondary,
-    outline = XpendLightGlassBorderStrong,
-    outlineVariant = XpendLightGlassBorder,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFF8FAFC),
-    surfaceContainer = Color(0xFFF1F5F9),
-    surfaceContainerHigh = Color(0xFFE2E8F0)
+    primary = BotanicalSage,
+    onPrimary = BotanicalAlabaster,
+    primaryContainer = BotanicalLime,
+    onPrimaryContainer = BotanicalMoss,
+    secondary = BotanicalMoss,
+    onSecondary = BotanicalAlabaster,
+    secondaryContainer = BotanicalCream,
+    onSecondaryContainer = BotanicalMoss,
+    tertiary = BotanicalSage,
+    onTertiary = BotanicalAlabaster,
+    tertiaryContainer = BotanicalLime,
+    onTertiaryContainer = BotanicalMoss,
+    error = BotanicalAlertRedLight,
+    onError = BotanicalAlabaster,
+    errorContainer = BotanicalCream,
+    onErrorContainer = BotanicalAlertRedLight,
+    background = BotanicalAlabaster,
+    onBackground = BotanicalMoss,
+    surface = BotanicalAlabaster,
+    onSurface = BotanicalMoss,
+    surfaceVariant = BotanicalCream,
+    onSurfaceVariant = BotanicalSage,
+    outline = BotanicalSage.copy(alpha = 0.50f),
+    outlineVariant = BotanicalSage.copy(alpha = 0.24f),
+    surfaceContainerLowest = BotanicalAlabaster,
+    surfaceContainerLow = BotanicalAlabaster,
+    surfaceContainer = BotanicalCream,
+    surfaceContainerHigh = BotanicalCream
 )
 
 private val XpendDarkColorScheme = darkColorScheme(
-    primary = XpendDarkPurple,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF2E1065),
-    onPrimaryContainer = Color(0xFFDDD6FE),
-    secondary = XpendDarkCyan,
-    onSecondary = Color(0xFF082F49),
-    secondaryContainer = Color(0xFF0C4A6E),
-    onSecondaryContainer = Color(0xFFBAE6FD),
-    tertiary = XpendDarkMint,
-    onTertiary = Color(0xFF022C22),
-    tertiaryContainer = Color(0xFF064E3B),
-    onTertiaryContainer = Color(0xFFA7F3D0),
-    error = XpendDarkRose,
-    onError = Color(0xFF4C0519),
-    errorContainer = Color(0xFF4C0519),
-    onErrorContainer = Color(0xFFFECDD3),
-    background = XpendDarkCanvas,
-    onBackground = XpendDarkTextPrimary,
-    surface = Color(0xFF131A34),
-    onSurface = XpendDarkTextPrimary,
-    surfaceVariant = Color(0xFF182244),
-    onSurfaceVariant = XpendDarkTextSecondary,
-    outline = XpendDarkGlassBorderStrong,
-    outlineVariant = XpendDarkGlassBorder,
-    surfaceContainerLowest = Color(0xFF070A16),
-    surfaceContainerLow = Color(0xFF10172E),
-    surfaceContainer = Color(0xFF151E3B),
-    surfaceContainerHigh = Color(0xFF1C274C)
+    primary = BotanicalLime,
+    onPrimary = BotanicalMoss,
+    primaryContainer = BotanicalSage,
+    onPrimaryContainer = BotanicalLime,
+    secondary = BotanicalCream,
+    onSecondary = BotanicalMoss,
+    secondaryContainer = BotanicalSage,
+    onSecondaryContainer = BotanicalAlabaster,
+    tertiary = BotanicalLime,
+    onTertiary = BotanicalMoss,
+    tertiaryContainer = BotanicalSage,
+    onTertiaryContainer = BotanicalCream,
+    error = BotanicalAlertRedDark,
+    onError = BotanicalMoss,
+    errorContainer = BotanicalSage,
+    onErrorContainer = BotanicalAlertRedDark,
+    background = BotanicalMoss,
+    onBackground = BotanicalAlabaster,
+    surface = BotanicalSage,
+    onSurface = BotanicalAlabaster,
+    surfaceVariant = BotanicalSage,
+    onSurfaceVariant = BotanicalCream,
+    outline = BotanicalLime.copy(alpha = 0.45f),
+    outlineVariant = BotanicalLime.copy(alpha = 0.22f),
+    surfaceContainerLowest = BotanicalMoss,
+    surfaceContainerLow = BotanicalMoss,
+    surfaceContainer = BotanicalSage,
+    surfaceContainerHigh = BotanicalSage
 )
 
 @Immutable
@@ -97,7 +96,11 @@ data class XpendExtendedColors(
     val rose: Color,
     val purple: Color,
     val cyan: Color,
-    val amber: Color
+    val amber: Color,
+    val lime: Color = BotanicalLime,
+    val onLime: Color = BotanicalMoss,
+    val onAccent: Color = BotanicalAlabaster,
+    val expenseInk: Color = BotanicalSage
 )
 
 @Immutable
@@ -110,36 +113,40 @@ data class FinControlColors(
 
 val LocalXpendColors = staticCompositionLocalOf {
     XpendExtendedColors(
-        isDark = true,
-        canvasTop = XpendDarkCanvasTop,
-        canvasBottom = XpendDarkCanvasBottom,
-        glassBg = XpendDarkGlassBg,
-        glassElevated = XpendDarkGlassElevated,
-        glassSubtle = XpendDarkGlassSubtle,
-        glassBorder = XpendDarkGlassBorder,
-        glassBorderStrong = XpendDarkGlassBorderStrong,
-        heroStart = XpendDarkHeroStart,
-        heroMid = XpendDarkHeroMid,
-        heroEnd = XpendDarkHeroEnd,
-        navBg = XpendDarkNavBg,
-        inputBg = XpendDarkInputBg,
-        textPrimary = XpendDarkTextPrimary,
-        textSecondary = XpendDarkTextSecondary,
-        textMuted = XpendDarkTextMuted,
-        mint = XpendDarkMint,
-        rose = XpendDarkRose,
-        purple = XpendDarkPurple,
-        cyan = XpendDarkCyan,
-        amber = XpendDarkAmber
+        isDark = false,
+        canvasTop = XpendLightCanvasTop,
+        canvasBottom = XpendLightCanvasBottom,
+        glassBg = XpendLightGlassBg,
+        glassElevated = XpendLightGlassElevated,
+        glassSubtle = XpendLightGlassSubtle,
+        glassBorder = XpendLightGlassBorder,
+        glassBorderStrong = XpendLightGlassBorderStrong,
+        heroStart = XpendLightHeroStart,
+        heroMid = XpendLightHeroMid,
+        heroEnd = XpendLightHeroEnd,
+        navBg = XpendLightNavBg,
+        inputBg = XpendLightInputBg,
+        textPrimary = XpendLightTextPrimary,
+        textSecondary = XpendLightTextSecondary,
+        textMuted = XpendLightTextMuted,
+        mint = XpendLightMint,
+        rose = XpendLightRose,
+        purple = XpendLightPurple,
+        cyan = XpendLightCyan,
+        amber = XpendLightAmber,
+        lime = BotanicalLime,
+        onLime = BotanicalMoss,
+        onAccent = BotanicalAlabaster,
+        expenseInk = BotanicalSage
     )
 }
 
 val LocalFinControlColors = staticCompositionLocalOf {
     FinControlColors(
-        healthy = XpendDarkMint,
-        warning = XpendDarkAmber,
-        danger = XpendDarkRose,
-        income = XpendDarkMint
+        healthy = XpendLightMint,
+        warning = XpendLightAmber,
+        danger = XpendLightRose,
+        income = XpendLightMint
     )
 }
 
@@ -152,7 +159,7 @@ private val XpendShapes = Shapes(
 
 @Composable
 fun FinControlTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = if (darkTheme) XpendDarkColorScheme else XpendLightColorScheme
@@ -178,7 +185,11 @@ fun FinControlTheme(
             rose = XpendDarkRose,
             purple = XpendDarkPurple,
             cyan = XpendDarkCyan,
-            amber = XpendDarkAmber
+            amber = XpendDarkAmber,
+            lime = BotanicalLime,
+            onLime = BotanicalMoss,
+            onAccent = BotanicalMoss,
+            expenseInk = BotanicalCream
         )
     } else {
         XpendExtendedColors(
@@ -202,7 +213,11 @@ fun FinControlTheme(
             rose = XpendLightRose,
             purple = XpendLightPurple,
             cyan = XpendLightCyan,
-            amber = XpendLightAmber
+            amber = XpendLightAmber,
+            lime = BotanicalLime,
+            onLime = BotanicalMoss,
+            onAccent = BotanicalAlabaster,
+            expenseInk = BotanicalSage
         )
     }
 

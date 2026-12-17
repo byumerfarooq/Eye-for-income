@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AnnualOverviewStats
@@ -103,6 +104,9 @@ fun MonthlyAuditScreen(
     onOpenCategoryAudit: (String) -> Unit,
     onSelectTransaction: (FinanceTransaction) -> Unit,
     onOpenExport: (AuditExportContext) -> Unit,
+    onBackToProfile: () -> Unit = {},
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val xc = LocalXpendColors.current
@@ -110,11 +114,33 @@ fun MonthlyAuditScreen(
     val txs = (monthTransactionsState as? UiState.Success)?.data.orEmpty()
     val breakdown = overview?.categorySummaries?.filter { it.spent > 0.0 || it.allocated > 0.0 }.orEmpty()
 
+    BackHandler { onBackToProfile() }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp + topInset, bottom = 110.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = xc.glassBg,
+                border = BorderStroke(1.dp, xc.glassBorder),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onBackToProfile)
+                    .testTag("reports_back_to_profile")
+            ) {
+                Text(
+                    text = "← Profile",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = xc.textPrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+
         item {
             AuditHeaderBar(
                 isYearly = false,
@@ -123,11 +149,11 @@ fun MonthlyAuditScreen(
                 onExport = {
                     onOpenExport(
                         AuditExportContext(
-                            title = "Monthly Financial Audit (${selectedMonth.displayLabel()})",
-                            filename = "xpend_monthly_audit_${selectedMonth.formatted()}.csv",
+                            title = "Monthly Report (${selectedMonth.displayLabel()})",
+                            filename = "xpend_monthly_report_${selectedMonth.formatted()}.csv",
                             transactions = txs,
                             periodLabel = selectedMonth.displayLabel(),
-                            activeFiltersLabel = "Full Monthly Ledger",
+                            activeFiltersLabel = "Full Monthly Activity",
                             isYearlyScope = false,
                             year = selectedMonth.year
                         )
@@ -189,10 +215,10 @@ fun MonthlyAuditScreen(
             }
         }
 
-        // Audit Accounting Summary Card
+        // Monthly Summary Card
         item {
             HeroBalanceCard(modifier = Modifier.fillMaxWidth()) {
-                Text("MONTHLY AUDIT SUMMARY", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.cyan)
+                Text("MONTHLY REPORT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
@@ -200,19 +226,19 @@ fun MonthlyAuditScreen(
                         Text(AuditEngine.formatMoney(auditSummary.income, currency), style = LedgerTypography.cardAmount, color = xc.mint)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("Consumption Spend", fontSize = 10.5.sp, color = xc.textSecondary)
-                        Text(AuditEngine.formatMoney(auditSummary.expenses, currency), style = LedgerTypography.cardAmount, color = xc.rose)
+                        Text("Total Expenses", fontSize = 10.5.sp, color = xc.textSecondary)
+                        Text(AuditEngine.formatMoney(auditSummary.expenses, currency), style = LedgerTypography.cardAmount, color = xc.expenseInk)
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
-                        Text("Net Cash Movement", fontSize = 10.5.sp, color = xc.textSecondary)
-                        val netColor = if (auditSummary.netCashMovement >= 0) xc.mint else xc.rose
+                        Text("Net Change", fontSize = 10.5.sp, color = xc.textSecondary)
+                        val netColor = if (auditSummary.netCashMovement >= 0) xc.mint else xc.expenseInk
                         Text(AuditEngine.formatMoney(auditSummary.netCashMovement, currency), style = LedgerTypography.rowAmount, color = netColor)
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        Text("Transfers Excluded", fontSize = 10.5.sp, color = xc.textSecondary)
+                        Text("Own Transfers", fontSize = 10.5.sp, color = xc.textSecondary)
                         Text(AuditEngine.formatMoney(auditSummary.transfers, currency), style = LedgerTypography.rowAmount, color = xc.cyan)
                     }
                 }
@@ -221,7 +247,7 @@ fun MonthlyAuditScreen(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         AuditMiniTag("Savings: ${AuditEngine.formatMoney(auditSummary.savings, currency)}", xc.purple, Modifier.weight(1f))
                         AuditMiniTag("Loan Prin: ${AuditEngine.formatMoney(auditSummary.loanPrincipal, currency)}", xc.amber, Modifier.weight(1f))
-                        AuditMiniTag("Fees: ${AuditEngine.formatMoney(auditSummary.financingFees, currency)}", xc.rose, Modifier.weight(1f))
+                        AuditMiniTag("Fees: ${AuditEngine.formatMoney(auditSummary.financingFees, currency)}", xc.expenseInk, Modifier.weight(1f))
                     }
                 }
             }
@@ -230,7 +256,7 @@ fun MonthlyAuditScreen(
         // Daily Spending Trajectory Sparkline
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Daily Spending Trajectory", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                Text("Daily Spending Trend", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
                 DailyTrendSparklineCanvas(
                     dailySeries = dailySeries,
@@ -240,10 +266,10 @@ fun MonthlyAuditScreen(
             }
         }
 
-        // Category Audit Drill-Down List
+        // Category Breakdown List
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Category Audit (Tap to Drill Down)", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                Text("Spending by Category", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                 Spacer(modifier = Modifier.height(8.dp))
                 if (breakdown.isEmpty()) {
                     Text("No category spend or budgets allocated in ${selectedMonth.displayLabel()}.", fontSize = 11.5.sp, color = xc.textSecondary)
@@ -335,6 +361,8 @@ fun YearlyAuditScreen(
     onSelectMonthAndOpenAudit: (Int) -> Unit,
     onOpenCategoryAuditAnnual: (String) -> Unit,
     onOpenExport: (AuditExportContext) -> Unit,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val xc = LocalXpendColors.current
@@ -344,7 +372,7 @@ fun YearlyAuditScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp + topInset, bottom = 110.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -355,11 +383,11 @@ fun YearlyAuditScreen(
                 onExport = {
                     onOpenExport(
                         AuditExportContext(
-                            title = "Yearly Financial Audit ($selectedYear)",
-                            filename = "xpend_yearly_audit_$selectedYear.csv",
+                            title = "Yearly Report ($selectedYear)",
+                            filename = "xpend_yearly_report_$selectedYear.csv",
                             transactions = allYearTransactions,
                             periodLabel = "Full Year $selectedYear",
-                            activeFiltersLabel = "Annual Summary + Ledger",
+                            activeFiltersLabel = "Annual Summary + Activity",
                             isYearlyScope = true,
                             year = selectedYear
                         )
@@ -402,7 +430,7 @@ fun YearlyAuditScreen(
         if (stats != null) {
             item {
                 HeroBalanceCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("$selectedYear ANNUAL AUDIT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.cyan)
+                    Text("$selectedYear ANNUAL REPORT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
                     Spacer(modifier = Modifier.height(8.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Column {
@@ -410,8 +438,8 @@ fun YearlyAuditScreen(
                             Text(AuditEngine.formatMoney(stats.totalAnnualIncome, currency), style = LedgerTypography.cardAmount, color = xc.mint)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            Text("Annual Spend", fontSize = 10.5.sp, color = xc.textSecondary)
-                            Text(AuditEngine.formatMoney(stats.totalAnnualExpense, currency), style = LedgerTypography.cardAmount, color = xc.rose)
+                            Text("Annual Expenses", fontSize = 10.5.sp, color = xc.textSecondary)
+                            Text(AuditEngine.formatMoney(stats.totalAnnualExpense, currency), style = LedgerTypography.cardAmount, color = xc.expenseInk)
                         }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
@@ -438,7 +466,7 @@ fun YearlyAuditScreen(
         if (stats != null && stats.topCategories.isNotEmpty()) {
             item {
                 GlassCard(modifier = Modifier.fillMaxWidth()) {
-                    Text("Annual Category Audit (Tap to Inspect)", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                    Text("Yearly Spending by Category", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                     Spacer(modifier = Modifier.height(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         stats.topCategories.forEach { catTotal ->
@@ -488,7 +516,7 @@ fun YearlyAuditScreen(
                             Text(bucket.fullLabel, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("+${AuditEngine.formatMoney(bucket.summary.income, currency)}", style = LedgerTypography.axisLabel, color = xc.mint)
-                                Text("-${AuditEngine.formatMoney(bucket.summary.expenses, currency)}", style = LedgerTypography.axisLabel, color = xc.rose)
+                                Text("-${AuditEngine.formatMoney(bucket.summary.expenses, currency)}", style = LedgerTypography.axisLabel, color = xc.expenseInk)
                             }
                         }
                     }
@@ -516,6 +544,8 @@ fun CategoryAuditScreen(
     onBack: () -> Unit,
     onSelectTransaction: (FinanceTransaction) -> Unit,
     onOpenExport: (AuditExportContext) -> Unit,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val xc = LocalXpendColors.current
@@ -567,7 +597,7 @@ fun CategoryAuditScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp + topInset, bottom = 110.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -586,14 +616,14 @@ fun CategoryAuditScreen(
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = xc.purple.copy(alpha = 0.2f),
-                    border = BorderStroke(1.dp, xc.purple),
+                    color = xc.lime,
+                    border = BorderStroke(1.dp, xc.glassBorderStrong),
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .clickable {
                             onOpenExport(
                                 AuditExportContext(
-                                    title = "$categoryName Category Audit ($periodLabel)",
+                                    title = "$categoryName Report ($periodLabel)",
                                     filename = "xpend_${categoryName.lowercase().replace(" ", "_")}_${periodPrefix}.csv",
                                     transactions = filteredTxs,
                                     periodLabel = periodLabel,
@@ -609,8 +639,8 @@ fun CategoryAuditScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        Icon(Icons.Rounded.Download, contentDescription = "Export", tint = xc.textPrimary, modifier = Modifier.size(16.dp))
-                        Text("Export CSV", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary)
+                        Icon(Icons.Rounded.Download, contentDescription = "Export", tint = xc.onLime, modifier = Modifier.size(16.dp))
+                        Text("Export CSV", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = xc.onLime)
                     }
                 }
             }
@@ -625,7 +655,7 @@ fun CategoryAuditScreen(
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AuditMiniTag("Count: ${completedFiltered.size}", xc.mint, Modifier.weight(1f))
                     AuditMiniTag("Avg: ${AuditEngine.formatMoney(avgTx, currency)}", xc.purple, Modifier.weight(1f))
-                    AuditMiniTag("Max: ${AuditEngine.formatMoney(highestTx, currency)}", xc.rose, Modifier.weight(1f))
+                    AuditMiniTag("Max: ${AuditEngine.formatMoney(highestTx, currency)}", xc.expenseInk, Modifier.weight(1f))
                 }
             }
         }
@@ -638,7 +668,7 @@ fun CategoryAuditScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Drill-Down Filters", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                    Text("Filters", fontSize = 13.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                     Text(
                         text = "Clear Filters",
                         fontSize = 11.5.sp,
@@ -848,7 +878,7 @@ fun ExportAuditDialog(
         containerColor = xc.glassElevated,
         title = {
             Text(
-                text = "Export Structured CSV Audit",
+                text = "Export CSV Report",
                 fontWeight = FontWeight.ExtraBold,
                 color = xc.textPrimary
             )
@@ -871,7 +901,7 @@ fun ExportAuditDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(selected = includeFullLog, onClick = { includeFullLog = true })
-                    Text("Full Audit + Transaction Log", fontSize = 12.sp, color = xc.textPrimary)
+                    Text("Full Report + Transactions", fontSize = 12.sp, color = xc.textPrimary)
                 }
                 Row(
                     modifier = Modifier
@@ -951,7 +981,7 @@ private fun AuditHeaderBar(
                         text = label,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = if (selected) Color.White else xc.textSecondary,
+                        color = if (selected) xc.onAccent else xc.textSecondary,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                     )
                 }

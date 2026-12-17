@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AuditEngine
@@ -73,6 +75,8 @@ fun ActivityLedgerScreen(
     onSelectTypeFilter: (XpendTxType?) -> Unit,
     onOpenAddModal: () -> Unit,
     onSelectTransaction: (FinanceTransaction) -> Unit,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val xc = LocalXpendColors.current
@@ -84,7 +88,7 @@ fun ActivityLedgerScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp + topInset, bottom = 110.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
@@ -95,13 +99,13 @@ fun ActivityLedgerScreen(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Activity & Ledger",
+                        text = strings.tabLedger,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = xc.textPrimary
                     )
                     Text(
-                        text = "$totalCount records • Double-entry verifiable",
+                        text = "$totalCount transactions",
                         fontSize = 11.sp,
                         color = xc.textSecondary
                     )
@@ -115,14 +119,15 @@ fun ActivityLedgerScreen(
                         color = xc.glassBg,
                         border = BorderStroke(1.dp, xc.glassBorder),
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable { gridView = !gridView }
                     ) {
-                        Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                        Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp)) {
                             Icon(
                                 imageVector = if (gridView) Icons.Rounded.ViewList else Icons.Rounded.GridView,
                                 contentDescription = if (gridView) strings.homeListView else strings.homeGridView,
-                                tint = xc.cyan,
+                                tint = xc.mint,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -130,19 +135,21 @@ fun ActivityLedgerScreen(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = xc.purple,
+                        color = xc.lime,
+                        border = BorderStroke(1.dp, xc.glassBorderStrong),
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(12.dp))
                             .clickable(onClick = onOpenAddModal)
                             .testTag("activity_add_button")
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = null, tint = androidx.compose.ui.graphics.Color.White, modifier = Modifier.size(16.dp))
-                            Text("Entry", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = androidx.compose.ui.graphics.Color.White)
+                            Icon(Icons.Rounded.Add, contentDescription = null, tint = xc.onLime, modifier = Modifier.size(16.dp))
+                            Text("Add", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = xc.onLime)
                         }
                     }
                 }
@@ -198,9 +205,10 @@ fun ActivityLedgerScreen(
                     val selected = activeTypeFilter == typeVal
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = if (selected) xc.purple.copy(alpha = 0.24f) else xc.glassBg,
-                        border = BorderStroke(1.dp, if (selected) xc.purple else xc.glassBorder),
+                        color = if (selected) xc.lime else xc.glassBg,
+                        border = BorderStroke(1.dp, if (selected) xc.glassBorderStrong else xc.glassBorder),
                         modifier = Modifier
+                            .minimumInteractiveComponentSize()
                             .clip(RoundedCornerShape(999.dp))
                             .clickable { onSelectTypeFilter(typeVal) }
                     ) {
@@ -208,8 +216,8 @@ fun ActivityLedgerScreen(
                             text = label,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (selected) xc.textPrimary else xc.textSecondary,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            color = if (selected) xc.onLime else xc.textSecondary,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                         )
                     }
                 }
@@ -226,19 +234,19 @@ fun ActivityLedgerScreen(
                     ) {
                         Text("📒", fontSize = 30.sp)
                         Text(
-                            text = "No matching ledger records",
+                            text = "No entries yet",
                             fontSize = 14.5.sp,
                             fontWeight = FontWeight.ExtraBold,
                             color = xc.textPrimary
                         )
                         Text(
-                            text = "Adjust filters or log a transaction via Manual, Xpend Chat, or Voice.",
+                            text = "Try another filter or add an entry manually, by chat, or by voice.",
                             fontSize = 11.5.sp,
                             color = xc.textSecondary
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         CtaGradientButton(
-                            text = "+ Log First Entry",
+                            text = "+ Add First Entry",
                             onClick = onOpenAddModal,
                             modifier = Modifier.width(190.dp)
                         )
@@ -271,7 +279,7 @@ fun ActivityLedgerScreen(
                                 Text(
                                     text = "-${AuditEngine.formatMoney(group.expenseSubtotal, currency)}",
                                     style = LedgerTypography.axisLabel,
-                                    color = xc.rose
+                                    color = xc.expenseInk
                                 )
                             }
                         }
@@ -295,7 +303,7 @@ fun ActivityLedgerScreen(
                                             tx.resolvedStatus() != TxStatus.COMPLETED -> xc.textMuted
                                             isInc -> xc.mint
                                             isNeutral -> xc.cyan
-                                            else -> xc.rose
+                                            else -> xc.expenseInk
                                         }
                                         val catName = categoriesById[tx.categoryId]?.name ?: tx.categoryName
                                         Column(

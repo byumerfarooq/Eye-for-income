@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AuditEngine
@@ -92,6 +93,8 @@ fun PlanningKamaitiScreen(
     onSaveSavingsGoal: (SavingsGoal) -> Unit,
     onDeleteSavingsGoal: (String) -> Unit,
     onSaveKamaiti: (KamaitiGroup) -> Unit,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val xc = LocalXpendColors.current
@@ -109,7 +112,7 @@ fun PlanningKamaitiScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp + topInset, bottom = 110.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -118,14 +121,14 @@ fun PlanningKamaitiScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Planning & Budgets", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
-                    Text("Goals, Kamaiti pools & category allocations", fontSize = 11.sp, color = xc.textSecondary)
+                Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text("Goals & Kamaiti", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                    Text("Savings targets, pools & monthly allocations", fontSize = 11.sp, color = xc.textSecondary)
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = xc.purple.copy(alpha = 0.2f),
-                    border = BorderStroke(1.dp, xc.purple),
+                    color = xc.lime,
+                    border = BorderStroke(1.dp, xc.glassBorderStrong),
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .clickable(onClick = onOpenCategoryManager)
@@ -135,8 +138,8 @@ fun PlanningKamaitiScreen(
                         text = strings.manageCategories,
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = xc.textPrimary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        color = xc.onLime,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                     )
                 }
             }
@@ -149,13 +152,13 @@ fun PlanningKamaitiScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("SAFE AVAILABLE TO ALLOCATE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.cyan)
-                    Surface(shape = RoundedCornerShape(999.dp), color = xc.mint.copy(alpha = 0.18f)) {
+                    Text("AVAILABLE BALANCE", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
+                    Surface(shape = RoundedCornerShape(999.dp), color = xc.lime.copy(alpha = 0.28f)) {
                         Text(
                             text = financialStage.label,
                             fontSize = 9.5.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = xc.mint,
+                            color = xc.textPrimary,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -164,7 +167,7 @@ fun PlanningKamaitiScreen(
                 Text(
                     text = AuditEngine.formatMoney(safeSurplus, currency),
                     style = LedgerTypography.heroAmount,
-                    color = if (safeSurplus >= 0.0) xc.mint else xc.rose
+                    color = if (safeSurplus >= 0.0) xc.mint else xc.expenseInk
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
@@ -185,7 +188,7 @@ fun PlanningKamaitiScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("KAMAITI / COMMUNITY POOL", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.amber)
+                        Text("KAMAITI / SAVINGS POOL", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
                         Text(
                             text = if (kam.active) kam.groupName else "No active Kamaiti pool",
                             fontSize = 14.sp,
@@ -201,9 +204,9 @@ fun PlanningKamaitiScreen(
                             .clickable { showEditKamaiti = true }
                     ) {
                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit Kamaiti", tint = xc.cyan, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.Edit, contentDescription = "Edit Kamaiti", tint = xc.mint, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text("Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
+                            Text("Edit", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.mint)
                         }
                     }
                 }
@@ -222,7 +225,7 @@ fun PlanningKamaitiScreen(
                                 .fillMaxWidth(ratio)
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(xc.amber)
+                                .background(xc.lime)
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
@@ -301,7 +304,7 @@ fun PlanningKamaitiScreen(
                                             .fillMaxWidth(pct / 100f)
                                             .height(5.dp)
                                             .clip(RoundedCornerShape(999.dp))
-                                            .background(Brush.horizontalGradient(listOf(xc.purple, xc.mint)))
+                                            .background(xc.lime)
                                     )
                                 }
                             }
@@ -350,9 +353,9 @@ fun PlanningKamaitiScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = xc.cyan, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = null, tint = xc.mint, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(5.dp))
-                            Text("Copy Prev Month", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("Copy Last Month", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                     Surface(
@@ -370,7 +373,7 @@ fun PlanningKamaitiScreen(
                             horizontalArrangement = Arrangement.Center,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Rounded.Repeat, contentDescription = null, tint = xc.purple, modifier = Modifier.size(14.dp))
+                            Icon(Icons.Rounded.Repeat, contentDescription = null, tint = xc.mint, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(strings.applyRecurringLoansLabel, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -453,7 +456,7 @@ fun PlanningKamaitiScreen(
                                 .fillMaxWidth(ratio)
                                 .height(5.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(if (overBudget) xc.rose else catColor)
+                                .background(if (overBudget) xc.rose else xc.lime)
                         )
                     }
                 }

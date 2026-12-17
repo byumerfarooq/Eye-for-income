@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -32,25 +33,29 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
@@ -60,12 +65,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -82,6 +87,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -91,6 +97,7 @@ import com.example.data.AiParsedTransactionDraft
 import com.example.data.AuditEngine
 import com.example.data.ChatMessageItem
 import com.example.data.CurrencyOption
+import com.example.data.EntryType
 import com.example.data.FinanceCategory
 import com.example.data.FinancialAccount
 import com.example.data.XpendTxType
@@ -98,6 +105,9 @@ import com.example.ui.components.CtaGradientButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.HeroBalanceCard
 import com.example.ui.theme.LocalXpendColors
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -134,17 +144,30 @@ fun AiChatScreen(
         }
     }
 
-    val quickPrompts = remember {
+    val primaryAccName = accounts.firstOrNull()?.name ?: "Primary Bank"
+    val secondaryAccName = accounts.getOrNull(1)?.name ?: "Wallet"
+    val quickPrompts = remember(currency.code, primaryAccName, secondaryAccName) {
+        val sym = currency.symbol.trim()
         listOf(
-            "Spent Rs. 1200 on fuel at Shell from SadaPay",
-            "Earned 45000 freelance payment in Meezan",
-            "Moved 15000 from Meezan Bank to SadaPay",
-            "Paid StormFiber wifi bill 4850 from Bank"
+            "Spent $sym 1200 on fuel at Shell from $secondaryAccName",
+            "Earned $sym 45000 freelance payment in $primaryAccName",
+            "Moved $sym 15000 from $primaryAccName to $secondaryAccName",
+            "Paid internet bill 4850 from $primaryAccName"
         )
     }
 
+    val submitCurrentInput = {
+        val payload = inputText.trim()
+        if (payload.isNotEmpty() && !isThinking) {
+            inputText = ""
+            keyboardController?.hide()
+            focusManager.clearFocus()
+            onSendPrompt(payload)
+        }
+    }
+
     val listState = rememberLazyListState()
-    LaunchedEffect(messages.size, isThinking, pendingDraft != null) {
+    LaunchedEffect(messages.size, isThinking, pendingDraft?.id) {
         val total = messages.size + (if (isThinking) 1 else 0) + (if (pendingDraft != null) 1 else 0)
         if (total > 0) {
             listState.animateScrollToItem(total - 1)
@@ -155,8 +178,7 @@ fun AiChatScreen(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -170,6 +192,7 @@ fun AiChatScreen(
                 color = xc.glassBg,
                 border = BorderStroke(1.dp, xc.glassBorder),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onBack)
             ) {
@@ -180,15 +203,17 @@ fun AiChatScreen(
                     color = xc.textPrimary,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
                 )
             }
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 6.dp)
             ) {
                 Text(
-                    text = "Xpend Chat",
+                    text = "Quick Chat",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = xc.textPrimary,
@@ -196,7 +221,7 @@ fun AiChatScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "Always drafts & confirms",
+                    text = "Type to add a transaction",
                     fontSize = 10.sp,
                     color = xc.mint,
                     maxLines = 1,
@@ -208,11 +233,13 @@ fun AiChatScreen(
                 color = xc.cyan.copy(alpha = 0.16f),
                 border = BorderStroke(1.dp, xc.cyan),
                 modifier = Modifier
+                    .minimumInteractiveComponentSize()
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(onClick = onOpenVoice)
+                    .testTag("ai_open_voice_button")
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -235,15 +262,16 @@ fun AiChatScreen(
                     color = xc.glassBg,
                     border = BorderStroke(1.dp, xc.glassBorder),
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable { onSendPrompt(sample) }
+                        .clickable(enabled = !isThinking) { onSendPrompt(sample) }
                 ) {
                     Text(
                         text = sample,
                         fontSize = 11.sp,
                         color = xc.textSecondary,
                         maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
                     )
                 }
             }
@@ -285,7 +313,7 @@ fun AiChatScreen(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = msg.errorTitle ?: "Assistant Notice",
+                                        text = msg.errorTitle ?: "Notice",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = xc.rose
@@ -316,17 +344,18 @@ fun AiChatScreen(
                                             color = xc.glassSubtle,
                                             border = BorderStroke(1.dp, xc.glassBorderStrong),
                                             modifier = Modifier
+                                                .minimumInteractiveComponentSize()
                                                 .clip(RoundedCornerShape(10.dp))
                                                 .clickable(enabled = !isThinking) { onRetryPrompt(retryPrompt) }
                                                 .testTag("ai_error_retry_button")
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                                             ) {
                                                 Icon(Icons.Rounded.Refresh, contentDescription = null, tint = xc.cyan, modifier = Modifier.size(14.dp))
-                                                Text("Retry Cloud", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
+                                                Text("Try Again", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
                                             }
                                         }
                                         if (msg.canParseOffline) {
@@ -335,17 +364,18 @@ fun AiChatScreen(
                                                 color = xc.mint.copy(alpha = 0.16f),
                                                 border = BorderStroke(1.dp, xc.mint.copy(alpha = 0.6f)),
                                                 modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .clickable(enabled = !isThinking) { onParseOffline(retryPrompt) }
                                                     .testTag("ai_error_offline_button")
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
                                                     Icon(Icons.Rounded.AutoFixHigh, contentDescription = null, tint = xc.mint, modifier = Modifier.size(14.dp))
-                                                    Text("Parse Offline", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.mint)
+                                                    Text("Add Offline", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.mint)
                                                 }
                                             }
                                         }
@@ -383,14 +413,14 @@ fun AiChatScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = xc.cyan)
-                            Text("Parsing transaction structure...", fontSize = 12.sp, color = xc.textSecondary)
+                            Text("Preparing your entry...", fontSize = 12.sp, color = xc.textSecondary)
                         }
                     }
                 }
             }
 
             if (pendingDraft != null) {
-                item {
+                item(key = "draft_${pendingDraft.id}") {
                     EditableDraftReviewCard(
                         draft = pendingDraft,
                         accounts = accounts,
@@ -408,15 +438,25 @@ fun AiChatScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 6.dp),
+                .padding(bottom = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             OutlinedTextField(
                 value = inputText,
                 onValueChange = { inputText = it },
-                placeholder = { Text("Describe expense, income, or transfer...", fontSize = 12.sp, color = xc.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                placeholder = {
+                    Text(
+                        "Describe expense, income, or transfer...",
+                        fontSize = 12.sp,
+                        color = xc.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 maxLines = 3,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { submitCurrentInput() }),
                 shape = RoundedCornerShape(16.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = xc.inputBg,
@@ -433,20 +473,17 @@ fun AiChatScreen(
             )
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = xc.purple,
+                color = if (inputText.isNotBlank() && !isThinking) xc.purple else xc.purple.copy(alpha = 0.45f),
                 modifier = Modifier
                     .size(50.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .clickable(enabled = inputText.isNotBlank() && !isThinking) {
-                        val payload = inputText.trim()
-                        inputText = ""
-                        keyboardController?.hide()
-                        onSendPrompt(payload)
+                        submitCurrentInput()
                     }
                     .testTag("ai_chat_send_button")
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send prompt", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send", tint = xc.onAccent)
                 }
             }
         }
@@ -465,20 +502,41 @@ private fun EditableDraftReviewCard(
     onConfirm: () -> Unit
 ) {
     val xc = LocalXpendColors.current
-    var amtInput by remember(draft.amount) {
-        mutableStateOf(
-            AuditEngine.convertFromPkr(draft.amount, currency.code)
-                .toBigDecimal()
+    var amtInput by remember(draft.id, currency.code) {
+        val displayVal = if (draft.amount <= 0.0) {
+            ""
+        } else {
+            BigDecimal.valueOf(AuditEngine.convertFromPkr(draft.amount, currency.code))
+                .setScale(2, RoundingMode.HALF_UP)
                 .stripTrailingZeros()
                 .toPlainString()
-        )
+        }
+        mutableStateOf(displayVal)
     }
     var accExpanded by remember { mutableStateOf(false) }
+    var toAccExpanded by remember { mutableStateOf(false) }
     var catExpanded by remember { mutableStateOf(false) }
 
     val accountName = accounts.firstOrNull { it.id == draft.accountId }?.name ?: "Primary Account"
-    val catNames = remember(categories) {
-        categories.map { it.name }.ifEmpty { listOf("Food & Dining", "Travel", "Transport", "Shopping", "Salary", "Bills & Utilities") }
+    val destinationAccounts = remember(accounts, draft.accountId) {
+        accounts.filter { it.id != draft.accountId }
+    }
+    val toAccountName = destinationAccounts.firstOrNull { it.id == draft.toAccountId }?.name
+        ?: destinationAccounts.firstOrNull()?.name
+        ?: "Destination Account"
+
+    val catNames = remember(categories, draft.type) {
+        val defaultsForSpecial = when (draft.type) {
+            XpendTxType.TRANSFER -> listOf("Own Transfer")
+            XpendTxType.SAVINGS -> listOf("Emergency Fund", "Savings Pot")
+            XpendTxType.INVESTMENT -> listOf("Gold & Funds", "Investments")
+            XpendTxType.LOAN_REPAYMENT -> listOf("Personal Loan", "Debt Repayment")
+            XpendTxType.INCOME -> categories.filter { it.entryType() == EntryType.INCOME }.map { it.name }
+                .ifEmpty { listOf("Salary", "Freelancing", "Business Draw", "Rental & Dividends") }
+            XpendTxType.EXPENSE -> categories.filter { it.entryType() == EntryType.EXPENSE }.map { it.name }
+                .ifEmpty { listOf("Food & Dining", "Transport", "Travel", "Shopping", "Bills & Utilities", "Housing", "Health") }
+        }
+        (defaultsForSpecial + categories.map { it.name }).distinct()
     }
 
     HeroBalanceCard(modifier = Modifier.fillMaxWidth()) {
@@ -487,8 +545,13 @@ private fun EditableDraftReviewCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("REVIEW STRUCTURED DRAFT", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
-            Text(draft.confidenceLabel, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
+            Text("REVIEW ENTRY", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
+            Text(
+                text = draft.confidenceLabel,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (draft.amount <= 0.0) xc.rose else xc.cyan
+            )
         }
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -503,15 +566,26 @@ private fun EditableDraftReviewCard(
                     shape = RoundedCornerShape(999.dp),
                     color = if (selected) xc.purple else xc.glassSubtle,
                     modifier = Modifier
+                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(999.dp))
-                        .clickable { onUpdateDraft { it.copy(type = t) } }
+                        .clickable {
+                            onUpdateDraft { current ->
+                                val nextDest = if (t == XpendTxType.TRANSFER || t == XpendTxType.SAVINGS) {
+                                    current.toAccountId?.takeIf { it != current.accountId }
+                                        ?: accounts.firstOrNull { it.id != current.accountId }?.id
+                                } else {
+                                    null
+                                }
+                                current.copy(type = t, toAccountId = nextDest)
+                            }
+                        }
                 ) {
                     Text(
                         text = t.label,
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (selected) Color.White else xc.textSecondary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        color = if (selected) xc.onAccent else xc.textSecondary,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                     )
                 }
             }
@@ -531,12 +605,20 @@ private fun EditableDraftReviewCard(
             OutlinedTextField(
                 value = amtInput,
                 onValueChange = { raw ->
-                    amtInput = raw.filter { it.isDigit() || it == '.' }
-                    amtInput.toDoubleOrNull()?.let { valDisplay ->
-                        onUpdateDraft { it.copy(amount = AuditEngine.convertToPkr(valDisplay, currency.code)) }
+                    val sanitized = raw.filter { it.isDigit() || it == '.' }
+                    if (sanitized.count { it == '.' } <= 1) {
+                        amtInput = sanitized
+                        val parsed = sanitized.toDoubleOrNull() ?: 0.0
+                        onUpdateDraft {
+                            it.copy(
+                                amount = if (parsed > 0.0) AuditEngine.convertToPkr(parsed, currency.code) else 0.0
+                            )
+                        }
                     }
                 },
                 label = { Text("Amount (${currency.code})") },
+                placeholder = { Text("0.00") },
+                isError = draft.amount <= 0.0,
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
@@ -554,7 +636,9 @@ private fun EditableDraftReviewCard(
                     label = { Text("Category") },
                     trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = catExpanded) },
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
-                    modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                 )
                 ExposedDropdownMenu(expanded = catExpanded, onDismissRequest = { catExpanded = false }) {
                     catNames.forEach { cn ->
@@ -579,20 +663,64 @@ private fun EditableDraftReviewCard(
                 value = accountName,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Account") },
+                label = { Text(if (draft.type == XpendTxType.TRANSFER || draft.type == XpendTxType.SAVINGS) "From Account" else "Account") },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = accExpanded) },
                 colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
-                modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(MenuAnchorType.PrimaryNotEditable)
             )
             ExposedDropdownMenu(expanded = accExpanded, onDismissRequest = { accExpanded = false }) {
                 accounts.forEach { acc ->
                     DropdownMenuItem(
                         text = { Text(acc.name) },
                         onClick = {
-                            onUpdateDraft { it.copy(accountId = acc.id, paymentMethodLabel = acc.type.label) }
+                            onUpdateDraft { current ->
+                                val adjustedDest = if (current.toAccountId == acc.id) {
+                                    accounts.firstOrNull { it.id != acc.id }?.id
+                                } else {
+                                    current.toAccountId
+                                }
+                                current.copy(
+                                    accountId = acc.id,
+                                    toAccountId = adjustedDest,
+                                    paymentMethodLabel = acc.type.label
+                                )
+                            }
                             accExpanded = false
                         }
                     )
+                }
+            }
+        }
+
+        if ((draft.type == XpendTxType.TRANSFER || draft.type == XpendTxType.SAVINGS) && destinationAccounts.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            ExposedDropdownMenuBox(
+                expanded = toAccExpanded,
+                onExpandedChange = { toAccExpanded = !toAccExpanded }
+            ) {
+                OutlinedTextField(
+                    value = toAccountName,
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("To Account") },
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = toAccExpanded) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor = xc.textPrimary, unfocusedTextColor = xc.textPrimary),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor(MenuAnchorType.PrimaryNotEditable)
+                )
+                ExposedDropdownMenu(expanded = toAccExpanded, onDismissRequest = { toAccExpanded = false }) {
+                    destinationAccounts.forEach { acc ->
+                        DropdownMenuItem(
+                            text = { Text(acc.name) },
+                            onClick = {
+                                onUpdateDraft { it.copy(toAccountId = acc.id) }
+                                toAccExpanded = false
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -608,10 +736,12 @@ private fun EditableDraftReviewCard(
                 Text("Discard", fontWeight = FontWeight.Bold, color = xc.rose, modifier = Modifier.align(Alignment.CenterHorizontally))
             }
             CtaGradientButton(
-                text = "✓ Confirm & Post",
+                text = "✓ Confirm & Save",
                 onClick = onConfirm,
                 enabled = draft.amount > 0.0,
-                modifier = Modifier.weight(1.5f).testTag("ai_draft_confirm_button")
+                modifier = Modifier
+                    .weight(1.5f)
+                    .testTag("ai_draft_confirm_button")
             )
         }
     }
@@ -621,10 +751,14 @@ private fun EditableDraftReviewCard(
 fun AiVoiceScreen(
     onTranscriptReadyForAi: (String) -> Unit,
     onBack: () -> Unit,
+    accounts: List<FinancialAccount> = emptyList(),
+    currency: CurrencyOption = CurrencyOption.PKR,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val xc = LocalXpendColors.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
 
     var hasAudioPermission by remember {
         mutableStateOf(
@@ -635,11 +769,59 @@ fun AiVoiceScreen(
     var transcript by remember { mutableStateOf("") }
     var voiceStatus by remember { mutableStateOf("Tap the microphone to dictate a natural transaction.") }
 
-    val speechRecognizer = remember(context) {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            SpeechRecognizer.createSpeechRecognizer(context)
+    val speechAvailable = remember(context) {
+        SpeechRecognizer.isRecognitionAvailable(context)
+    }
+
+    val speechRecognizer = remember(context, speechAvailable) {
+        if (speechAvailable) {
+            runCatching { SpeechRecognizer.createSpeechRecognizer(context) }.getOrNull()
         } else {
             null
+        }
+    }
+
+    val buildSpeechIntent = remember(context) {
+        {
+            Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2200L)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak a transaction, e.g. Spent 500 on fuel")
+            }
+        }
+    }
+
+    val systemVoiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        isListening = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = result.data
+                ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (spoken.isNotBlank()) {
+                transcript = spoken
+                voiceStatus = "Got it! Review or tap Review Entry below."
+            } else {
+                voiceStatus = "No speech was captured. Try speaking clearly or type below."
+            }
+        } else {
+            voiceStatus = "Voice dialog closed. Tap the mic to try again or edit below."
+        }
+    }
+
+    val launchSystemVoiceDialog = {
+        runCatching {
+            systemVoiceLauncher.launch(buildSpeechIntent())
+            voiceStatus = "Opening device voice input..."
+        }.onFailure {
+            voiceStatus = "No voice input app found on this device. Type or pick a sample below."
         }
     }
 
@@ -654,19 +836,21 @@ fun AiVoiceScreen(
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {
                 isListening = false
-                voiceStatus = "Captured audio. Review & parse below."
+                voiceStatus = "Processing audio..."
             }
             override fun onError(error: Int) {
                 isListening = false
-                voiceStatus = "Microphone unavailable or speech timed out (code $error). You can type or edit below."
+                voiceStatus = mapSpeechRecognizerError(error)
             }
             override fun onResults(results: Bundle?) {
                 isListening = false
                 val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                val first = matches?.firstOrNull().orEmpty()
+                val first = matches?.firstOrNull()?.trim().orEmpty()
                 if (first.isNotBlank()) {
                     transcript = first
-                    voiceStatus = "Transcribed! Ready to parse."
+                    voiceStatus = "Got it! Ready to review."
+                } else {
+                    voiceStatus = "Could not catch that clearly. Please speak again or edit below."
                 }
             }
             override fun onPartialResults(partialResults: Bundle?) {
@@ -676,20 +860,23 @@ fun AiVoiceScreen(
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
         onDispose {
-            speechRecognizer?.destroy()
+            runCatching { speechRecognizer?.cancel() }
+            runCatching { speechRecognizer?.destroy() }
         }
     }
 
     val startRecognition = {
         if (speechRecognizer == null) {
-            voiceStatus = "On-device speech service unavailable on this emulator; edit transcript below."
+            launchSystemVoiceDialog()
         } else {
-            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            runCatching {
+                speechRecognizer.cancel()
+                speechRecognizer.startListening(buildSpeechIntent())
+                voiceStatus = "Starting microphone..."
+            }.onFailure {
+                isListening = false
+                launchSystemVoiceDialog()
             }
-            speechRecognizer.startListening(intent)
         }
     }
 
@@ -700,7 +887,7 @@ fun AiVoiceScreen(
         if (granted) {
             startRecognition()
         } else {
-            voiceStatus = "Microphone permission denied. You can still type or test sample voice phrases below."
+            voiceStatus = "Microphone permission denied. Enable mic permission or type/use a sample phrase below."
         }
     }
 
@@ -718,12 +905,20 @@ fun AiVoiceScreen(
         label = "eq2"
     )
 
+    val sym = currency.symbol.trim()
+    val sampleAccount = accounts.firstOrNull()?.name ?: "Bank"
+    val voiceSamples = remember(sym, sampleAccount) {
+        listOf(
+            "Spent $sym 950 on coffee and burger",
+            "Paid 4850 internet bill from $sampleAccount"
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding()
+            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -737,11 +932,20 @@ fun AiVoiceScreen(
                 shape = RoundedCornerShape(12.dp),
                 color = xc.glassBg,
                 border = BorderStroke(1.dp, xc.glassBorder),
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onBack)
+                modifier = Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onBack)
             ) {
-                Text("← Back", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = xc.textPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                Text(
+                    "← Back",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = xc.textPrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
             }
-            Text("Voice Transaction Capture", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+            Text("Voice Entry", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
             Spacer(modifier = Modifier.width(60.dp))
         }
 
@@ -758,9 +962,12 @@ fun AiVoiceScreen(
                         .size(84.dp)
                         .clip(CircleShape)
                         .clickable {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
                             if (isListening) {
-                                speechRecognizer?.stopListening()
+                                runCatching { speechRecognizer?.stopListening() }
                                 isListening = false
+                                voiceStatus = "Stopped listening. Review or edit below."
                             } else if (hasAudioPermission) {
                                 startRecognition()
                             } else {
@@ -773,7 +980,7 @@ fun AiVoiceScreen(
                         Icon(
                             imageVector = if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
                             contentDescription = if (isListening) "Stop listening" else "Start voice capture",
-                            tint = Color.White,
+                            tint = xc.onAccent,
                             modifier = Modifier.size(36.dp)
                         )
                     }
@@ -797,6 +1004,38 @@ fun AiVoiceScreen(
                 }
 
                 Text(voiceStatus, fontSize = 12.sp, color = xc.textSecondary)
+
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = xc.glassSubtle,
+                    border = BorderStroke(1.dp, xc.glassBorderStrong),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable {
+                            if (hasAudioPermission) {
+                                launchSystemVoiceDialog()
+                            } else {
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }
+                        .testTag("voice_system_dialog_button")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = xc.cyan, modifier = Modifier.size(14.dp))
+                        Text(
+                            "Use System Voice Popup",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = xc.cyan
+                        )
+                    }
+                }
+
                 Text(
                     text = "🔒 Audio is processed for transcription only — never saved to disk.",
                     fontSize = 10.5.sp,
@@ -813,7 +1052,7 @@ fun AiVoiceScreen(
                 value = transcript,
                 onValueChange = { transcript = it },
                 label = { Text("Transaction Phrase") },
-                placeholder = { Text("e.g. Spent Rs. 1500 on groceries using bank card", color = xc.textMuted) },
+                placeholder = { Text("e.g. Spent $sym 1500 on groceries using $sampleAccount", color = xc.textMuted) },
                 minLines = 3,
                 shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -827,33 +1066,58 @@ fun AiVoiceScreen(
                     focusedTextColor = xc.textPrimary,
                     unfocusedTextColor = xc.textPrimary
                 ),
-                modifier = Modifier.fillMaxWidth().testTag("voice_transcript_input")
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("voice_transcript_input")
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(
-                    "Spent 950 on coffee and burger at Gloria Jeans",
-                    "Paid 4850 StormFiber internet bill from SadaPay"
-                ).forEach { sample ->
+                voiceSamples.forEach { sample ->
                     Surface(
                         shape = RoundedCornerShape(999.dp),
                         color = xc.glassSubtle,
-                        modifier = Modifier.clip(RoundedCornerShape(999.dp)).clickable { transcript = sample }
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(999.dp))
+                            .clickable { transcript = sample }
                     ) {
-                        Text(sample, fontSize = 10.5.sp, color = xc.cyan, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+                        Text(sample, fontSize = 10.5.sp, color = xc.cyan, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                 }
             }
         }
 
         CtaGradientButton(
-            text = "Parse into Confirmation Card →",
-            onClick = { onTranscriptReadyForAi(transcript) },
+            text = "Review Entry →",
+            onClick = {
+                val clean = transcript.trim()
+                if (clean.isNotEmpty()) {
+                    keyboardController?.hide()
+                    focusManager.clearFocus()
+                    onTranscriptReadyForAi(clean)
+                }
+            },
             enabled = transcript.trim().isNotEmpty(),
-            modifier = Modifier.fillMaxWidth().testTag("voice_parse_button")
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("voice_parse_button")
         )
     }
+}
+
+private fun mapSpeechRecognizerError(errorCode: Int): String = when (errorCode) {
+    SpeechRecognizer.ERROR_AUDIO -> "Microphone audio capture failed. Check mic access or try System Voice Popup."
+    SpeechRecognizer.ERROR_CLIENT -> "Inline speech engine isn't responding on this device. Tap 'Use System Voice Popup' above."
+    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required for voice capture."
+    SpeechRecognizer.ERROR_NETWORK,
+    SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Voice engine needs a network connection right now, or tap 'Use System Voice Popup'."
+    SpeechRecognizer.ERROR_NO_MATCH -> "Didn't catch any words. Tap the mic and speak clearly, or edit below."
+    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "Speech recognizer is busy. Wait a moment and tap the mic again."
+    SpeechRecognizer.ERROR_SERVER -> "Speech service encountered a server error. Try 'Use System Voice Popup'."
+    SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected before timeout. Tap the mic and start speaking right away."
+    SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> "Too many speech requests. Wait a few seconds and try again."
+    else -> "Could not capture voice right now. Try 'Use System Voice Popup' or type your phrase below."
 }

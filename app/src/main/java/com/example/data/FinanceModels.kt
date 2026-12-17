@@ -56,19 +56,19 @@ enum class AccountType(val label: String) {
 
 enum class FinancialStage(val label: String, val badgeText: String, val guidance: String) {
     STABILITY(
-        label = "STABILITY STAGE",
-        badgeText = "STABILITY",
-        guidance = "Focus on stabilizing essential living costs and tracking every outgoing rupee."
+        label = "Getting Started",
+        badgeText = "Starter",
+        guidance = "Focus on covering your everyday essentials and watching where your money goes."
     ),
     SECURITY(
-        label = "SECURITY STAGE",
-        badgeText = "SECURITY",
-        guidance = "Essentials & bills are covered. Prioritize emergency reserve before high-risk investments."
+        label = "On Track",
+        badgeText = "Steady",
+        guidance = "Your essentials are covered. Build a small emergency cushion before taking risks."
     ),
     GROWTH(
-        label = "GROWTH STAGE",
-        badgeText = "GROWTH",
-        guidance = "Strong monthly surplus! Scale emergency targets, Kamaiti, and long-term mutual funds."
+        label = "Saving Well",
+        badgeText = "Growing",
+        guidance = "You have a healthy monthly surplus! Keep growing your savings goals and Kamaiti."
     )
 }
 
@@ -521,6 +521,7 @@ data class BudgetAllocationRow(
 )
 
 data class AiParsedTransactionDraft(
+    val id: String = java.util.UUID.randomUUID().toString(),
     val type: XpendTxType,
     val amount: Double,
     val category: String,

@@ -107,20 +107,20 @@ fun AddFinancialEventSheet(
                 .padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Add Financial Event", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
-            Text("Choose how you want to record this transaction.", fontSize = 12.sp, color = xc.textSecondary)
+            Text("Add Transaction", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+            Text("Choose how you want to add this transaction.", fontSize = 12.sp, color = xc.textSecondary)
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                EventChoiceCard("✍️", "Manual", "Full Ledger Form", xc.mint, Modifier.weight(1f).testTag("add_mode_manual")) {
+                EventChoiceCard("✍️", "Manual", "Full Form", xc.mint, Modifier.weight(1f).testTag("add_mode_manual")) {
                     onSelectManual()
                 }
-                EventChoiceCard("💬", "Xpend Chat", "Natural Text Draft", xc.purple, Modifier.weight(1f).testTag("add_mode_ai_chat")) {
+                EventChoiceCard("💬", "Quick Chat", "Type naturally", xc.purple, Modifier.weight(1f).testTag("add_mode_ai_chat")) {
                     onSelectAiChat()
                 }
-                EventChoiceCard("🎙️", "Voice", "Speech Transcript", xc.cyan, Modifier.weight(1f).testTag("add_mode_ai_voice")) {
+                EventChoiceCard("🎙️", "Voice", "Speak naturally", xc.cyan, Modifier.weight(1f).testTag("add_mode_ai_voice")) {
                     onSelectAiVoice()
                 }
             }
@@ -304,7 +304,7 @@ fun ManualTxEditorModal(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (editingTx == null) "Log Double-Entry Record" else "Edit Entry",
+                    text = if (editingTx == null) "Add Transaction" else "Edit Entry",
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
                     color = xc.textPrimary
@@ -342,7 +342,7 @@ fun ManualTxEditorModal(
                             text = t.label,
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (selected) Color.White else xc.textSecondary,
+                            color = if (selected) xc.onAccent else xc.textSecondary,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                         )
                     }
@@ -581,7 +581,7 @@ fun ManualTxEditorModal(
                     Text(strings.cancel, fontWeight = FontWeight.Bold, color = xc.textSecondary, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 CtaGradientButton(
-                    text = if (editingTx == null) "Post Entry ✓" else "Update Entry ✓",
+                    text = if (editingTx == null) "Save Entry ✓" else "Update Entry ✓",
                     onClick = {
                         val parsedDisplay = amountText.trim().toDoubleOrNull()
                         if (parsedDisplay == null || parsedDisplay <= 0.0) {
@@ -678,7 +678,7 @@ fun TxDoubleEntryAuditModal(
         containerColor = xc.glassElevated,
         title = {
             Column {
-                Text("Double-Entry Audit Record", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = xc.cyan)
+                Text("Transaction Details", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
                 Text(tx.displayTitle(catName), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
             }
         },
@@ -687,7 +687,7 @@ fun TxDoubleEntryAuditModal(
                 Text(
                     text = AuditEngine.formatMoney(tx.amount, currency),
                     style = LedgerTypography.heroAmount.copy(fontSize = 24.sp),
-                    color = if (tx.resolvedXpendType() == XpendTxType.INCOME) xc.mint else xc.rose
+                    color = if (tx.resolvedXpendType() == XpendTxType.INCOME) xc.mint else xc.expenseInk
                 )
                 Text(
                     text = "${DateUtils.formatFullDate(tx.dateMillis)} • ${tx.timeLabel} • ${tx.resolvedStatus().label}",
@@ -700,10 +700,10 @@ fun TxDoubleEntryAuditModal(
                     color = xc.textSecondary
                 )
                 GlassCard(cornerRadius = 12.dp, contentPadding = PaddingValues(10.dp)) {
-                    Text("DEBIT LEG (+)", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
+                    Text("ADDED TO (+)", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
                     Text(legs.debit, style = LedgerTypography.axisLabel, color = xc.textPrimary)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("CREDIT LEG (-)", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.rose)
+                    Text("TAKEN FROM (-)", fontSize = 9.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.expenseInk)
                     Text(legs.credit, style = LedgerTypography.axisLabel, color = xc.textPrimary)
                 }
                 Text("TX ID: ${tx.id}", fontSize = 10.sp, color = xc.textMuted)
@@ -789,7 +789,7 @@ fun AlertsNotificationModal(
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = { onDismiss(); onOpenActivity() }) { Text("Activity") }
-                Button(onClick = { onDismiss(); onOpenPlanning() }) { Text("Planning") }
+                Button(onClick = { onDismiss(); onOpenPlanning() }) { Text("Goals") }
             }
         },
         dismissButton = {

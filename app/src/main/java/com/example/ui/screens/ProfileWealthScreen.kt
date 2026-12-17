@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.auth.AppThemeMode
@@ -113,6 +114,8 @@ fun ProfileWealthScreen(
     onSwitchToGoogleCloud: () -> Unit,
     onSwitchToLocal: () -> Unit,
     onSignOut: () -> Unit,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val xc = LocalXpendColors.current
@@ -141,14 +144,14 @@ fun ProfileWealthScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp + topInset, bottom = 110.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
             Column {
-                Text("Wealth, Accounts & Profile", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                Text("Profile & Accounts", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                 Text(
-                    text = userEmail?.ifBlank { "Local Vault Account" } ?: "Local Vault Account",
+                    text = userEmail?.ifBlank { "Device Storage Account" } ?: "Device Storage Account",
                     fontSize = 11.5.sp,
                     color = xc.textSecondary
                 )
@@ -162,19 +165,77 @@ fun ProfileWealthScreen(
             val kamVal = if (kamaitiGroup?.active == true) kamaitiGroup.accruedReceivable else 0.0
             val debtVal = userProfile?.loanRemaining ?: 0.0
             HeroBalanceCard(modifier = Modifier.fillMaxWidth()) {
-                Text("ESTIMATED NET WORTH", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.cyan)
+                Text("NET WORTH", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = AuditEngine.formatMoney(netWorth, currency),
                     style = LedgerTypography.heroAmount,
-                    color = if (netWorth >= 0.0) xc.mint else xc.rose
+                    color = if (netWorth >= 0.0) xc.mint else xc.expenseInk
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Liquid Cash: ${AuditEngine.formatMoney(totalLiquidBalance, currency)}", fontSize = 10.5.sp, color = xc.textSecondary)
+                    Text("Available Cash: ${AuditEngine.formatMoney(totalLiquidBalance, currency)}", fontSize = 10.5.sp, color = xc.textSecondary)
                     Text("Assets: ${AuditEngine.formatMoney(goldVal + extraAssetsVal + kamVal, currency)}", fontSize = 10.5.sp, color = xc.mint)
                 }
-                Text("Loans Liability: -${AuditEngine.formatMoney(debtVal, currency)}", fontSize = 10.5.sp, color = xc.rose)
+                Text("Loans Owed: -${AuditEngine.formatMoney(debtVal, currency)}", fontSize = 10.5.sp, color = xc.expenseInk)
+            }
+        }
+
+        // Reports & Planning Card (Relocated Audit Suite inside Profile)
+        item {
+            GlassCard(modifier = Modifier.fillMaxWidth()) {
+                Text("Reports & Planning", fontSize = 14.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "View monthly and yearly breakdowns, export CSV files, or manage savings goals.",
+                    fontSize = 11.sp,
+                    color = xc.textSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = xc.lime,
+                        border = BorderStroke(1.dp, xc.glassBorderStrong),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOpenAudit)
+                            .testTag("profile_open_reports_button")
+                    ) {
+                        Text(
+                            text = "Reports & Export",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = xc.onLime,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = xc.glassSubtle,
+                        border = BorderStroke(1.dp, xc.glassBorderStrong),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(onClick = onOpenPlanning)
+                            .testTag("profile_open_goals_button")
+                    ) {
+                        Text(
+                            text = "Goals & Kamaiti",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = xc.textPrimary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -239,7 +300,7 @@ fun ProfileWealthScreen(
                                 Text(
                                     text = AuditEngine.formatMoney(bal, currency),
                                     style = LedgerTypography.rowAmount.copy(fontSize = 12.5.sp),
-                                    color = if (bal >= 0) xc.mint else xc.rose
+                                    color = if (bal >= 0) xc.mint else xc.expenseInk
                                 )
                                 Box {
                                     IconButton(
@@ -355,7 +416,7 @@ fun ProfileWealthScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("Personal Loan Remaining", fontSize = 12.sp, color = xc.textSecondary)
-                    Text("-${AuditEngine.formatMoney(userProfile?.loanRemaining ?: 0.0, currency)}", style = LedgerTypography.rowAmount, color = xc.rose)
+                    Text("-${AuditEngine.formatMoney(userProfile?.loanRemaining ?: 0.0, currency)}", style = LedgerTypography.rowAmount, color = xc.expenseInk)
                 }
             }
         }
@@ -374,8 +435,8 @@ fun ProfileWealthScreen(
                         val active = themeMode == mode
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = if (active) xc.purple.copy(alpha = 0.24f) else xc.glassSubtle,
-                            border = BorderStroke(1.dp, if (active) xc.purple else xc.glassBorder),
+                            color = if (active) xc.lime else xc.glassSubtle,
+                            border = BorderStroke(1.dp, if (active) xc.glassBorderStrong else xc.glassBorder),
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
@@ -386,9 +447,9 @@ fun ProfileWealthScreen(
                                 text = label,
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (active) xc.textPrimary else xc.textSecondary,
+                                color = if (active) xc.onLime else xc.textSecondary,
                                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                modifier = Modifier.padding(vertical = 9.dp)
+                                modifier = Modifier.padding(vertical = 10.dp)
                             )
                         }
                     }
@@ -565,16 +626,11 @@ fun ProfileWealthScreen(
         // Workspace Shortcuts & Data Management
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Text("Workspace Tools & Data", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
+                Text("Data & Workspace", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProfileActionButton("📊 Audit Suite", xc.cyan, Modifier.weight(1f), onOpenAudit)
-                    ProfileActionButton("🧭 Goals & Kamaiti", xc.purple, Modifier.weight(1f), onOpenPlanning)
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProfileActionButton("⚡ Load Sample Data", xc.mint, Modifier.weight(1f), onLoadSampleData)
-                    ProfileActionButton("↻ Restart Wizard", xc.amber, Modifier.weight(1f), onRestartOnboarding)
+                    ProfileActionButton("Load Sample Data", xc.mint, Modifier.weight(1f), onLoadSampleData)
+                    ProfileActionButton("Restart Setup", xc.textPrimary, Modifier.weight(1f), onRestartOnboarding)
                 }
                 Spacer(modifier = Modifier.height(8.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -813,7 +869,7 @@ private fun AccountEditorDialog(
                             color = if (active) xc.purple else xc.glassSubtle,
                             modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { type = t }
                         ) {
-                            Text(t.label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = if (active) Color.White else xc.textSecondary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                            Text(t.label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = if (active) xc.onAccent else xc.textSecondary, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
                         }
                     }
                 }

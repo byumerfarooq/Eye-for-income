@@ -60,11 +60,13 @@ import com.example.data.FinanceTransaction
 import com.example.data.TxStatus
 import com.example.data.XpendTxType
 import com.example.data.YearlyMonthBucket
+import com.example.ui.theme.BotanicalAlabaster
+import com.example.ui.theme.BotanicalCream
+import com.example.ui.theme.BotanicalLime
+import com.example.ui.theme.BotanicalMoss
+import com.example.ui.theme.BotanicalSage
 import com.example.ui.theme.LedgerTypography
 import com.example.ui.theme.LocalXpendColors
-import com.example.ui.theme.XpendCtaBlue
-import com.example.ui.theme.XpendCtaIndigo
-import com.example.ui.theme.XpendCtaViolet
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -79,14 +81,17 @@ fun XpendAmbientCanvas(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(BotanicalAlabaster.takeIf { !xc.isDark } ?: BotanicalMoss)
             .background(Brush.verticalGradient(listOf(xc.canvasTop, xc.canvasBottom)))
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val topRightAlpha = if (xc.isDark) 0.24f else 0.11f
-            val bottomLeftAlpha = if (xc.isDark) 0.14f else 0.10f
+            val topRightColor = if (xc.isDark) BotanicalSage else BotanicalLime
+            val topRightAlpha = if (xc.isDark) 0.40f else 0.30f
+            val bottomLeftColor = if (xc.isDark) BotanicalLime else BotanicalCream
+            val bottomLeftAlpha = if (xc.isDark) 0.10f else 0.70f
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF7C3AED).copy(alpha = topRightAlpha), Color.Transparent),
+                    colors = listOf(topRightColor.copy(alpha = topRightAlpha), Color.Transparent),
                     center = Offset(size.width * 0.85f, size.height * 0.10f),
                     radius = size.maxDimension * 0.48f
                 ),
@@ -95,7 +100,7 @@ fun XpendAmbientCanvas(
             )
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color(0xFF10E584).copy(alpha = bottomLeftAlpha), Color.Transparent),
+                    colors = listOf(bottomLeftColor.copy(alpha = bottomLeftAlpha), Color.Transparent),
                     center = Offset(size.width * 0.14f, size.height * 0.78f),
                     radius = size.maxDimension * 0.45f
                 ),
@@ -147,7 +152,7 @@ fun HeroBalanceCard(
     val shape = RoundedCornerShape(cornerRadius)
     Box(
         modifier = modifier
-            .shadow(16.dp, shape, ambientColor = XpendCtaViolet, spotColor = XpendCtaViolet)
+            .shadow(10.dp, shape, ambientColor = BotanicalSage.copy(alpha = 0.25f), spotColor = BotanicalMoss.copy(alpha = 0.25f))
             .clip(shape)
             .background(Brush.linearGradient(listOf(xc.heroStart, xc.heroMid, xc.heroEnd)))
             .border(1.dp, xc.glassBorderStrong, shape)
@@ -167,7 +172,9 @@ fun CtaGradientButton(
     fontSize: TextUnit = 13.sp,
     height: Dp = 48.dp
 ) {
+    val xc = LocalXpendColors.current
     val shape = RoundedCornerShape(16.dp)
+    val contentColor = if (enabled) xc.onLime else xc.textMuted
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -175,8 +182,8 @@ fun CtaGradientButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = Color.Transparent,
             disabledContainerColor = Color.Transparent,
-            contentColor = Color.White,
-            disabledContentColor = Color.White.copy(alpha = 0.5f)
+            contentColor = contentColor,
+            disabledContentColor = contentColor
         ),
         contentPadding = PaddingValues(0.dp),
         modifier = modifier.height(height)
@@ -185,11 +192,14 @@ fun CtaGradientButton(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.linearGradient(
-                        if (enabled) listOf(XpendCtaViolet, XpendCtaIndigo, XpendCtaBlue)
-                        else listOf(Color(0xFF475569), Color(0xFF334155))
-                    ),
+                    if (enabled) Brush.linearGradient(listOf(xc.lime, xc.lime))
+                    else Brush.linearGradient(listOf(xc.glassSubtle, xc.glassSubtle)),
                     shape
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (enabled) BotanicalMoss.copy(alpha = 0.16f) else xc.glassBorder,
+                    shape = shape
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -197,7 +207,7 @@ fun CtaGradientButton(
                 text = text,
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = fontSize,
-                color = Color.White,
+                color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 12.dp)
@@ -216,14 +226,15 @@ fun XpendLogoEmblem(
     Box(
         modifier = Modifier
             .size(size)
-            .shadow(8.dp, shape, ambientColor = XpendCtaViolet, spotColor = XpendCtaViolet)
+            .shadow(4.dp, shape, ambientColor = BotanicalMoss.copy(alpha = 0.25f), spotColor = BotanicalMoss.copy(alpha = 0.25f))
             .clip(shape)
-            .background(Brush.linearGradient(listOf(XpendCtaViolet, XpendCtaIndigo, Color(0xFF10E584)))),
+            .background(Brush.linearGradient(listOf(BotanicalMoss, BotanicalSage)))
+            .border(1.dp, BotanicalLime.copy(alpha = 0.45f), shape),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = "x",
-            color = Color.White,
+            color = BotanicalLime,
             fontWeight = FontWeight.ExtraBold,
             fontSize = fontSize
         )
@@ -238,23 +249,23 @@ fun Wallet3DCanvas(modifier: Modifier = Modifier) {
 
         rotate(degrees = 14f, pivot = Offset(44f * sx, 10f * sy)) {
             drawRoundRect(
-                brush = Brush.linearGradient(listOf(Color(0xFF6EE7B7), Color(0xFF059669))),
+                brush = Brush.linearGradient(listOf(BotanicalLime, BotanicalCream)),
                 topLeft = Offset(44f * sx, 10f * sy),
                 size = Size(56f * sx, 38f * sy),
                 cornerRadius = CornerRadius(8f * sx, 8f * sy),
-                alpha = 0.92f
+                alpha = 0.94f
             )
         }
 
         rotate(degrees = -8f, pivot = Offset(24f * sx, 8f * sy)) {
             drawRoundRect(
-                brush = Brush.linearGradient(listOf(Color(0xFFA78BFA), Color(0xFF5B21B6))),
+                brush = Brush.linearGradient(listOf(BotanicalSage, BotanicalMoss)),
                 topLeft = Offset(24f * sx, 8f * sy),
                 size = Size(62f * sx, 42f * sy),
                 cornerRadius = CornerRadius(9f * sx, 9f * sy)
             )
             drawRoundRect(
-                color = Color(0xFFFDE68A),
+                color = BotanicalLime,
                 topLeft = Offset(31f * sx, 20f * sy),
                 size = Size(11f * sx, 8f * sy),
                 cornerRadius = CornerRadius(2f * sx, 2f * sy)
@@ -262,26 +273,26 @@ fun Wallet3DCanvas(modifier: Modifier = Modifier) {
         }
 
         drawRoundRect(
-            brush = Brush.linearGradient(listOf(Color(0xFF312E81), Color(0xFF111827))),
+            brush = Brush.linearGradient(listOf(BotanicalSage, BotanicalMoss)),
             topLeft = Offset(14f * sx, 34f * sy),
             size = Size(90f * sx, 56f * sy),
             cornerRadius = CornerRadius(14f * sx, 14f * sy)
         )
         drawRoundRect(
-            color = Color(0xFFA78BFA).copy(alpha = 0.45f),
+            color = BotanicalLime.copy(alpha = 0.55f),
             topLeft = Offset(14f * sx, 34f * sy),
             size = Size(90f * sx, 56f * sy),
             cornerRadius = CornerRadius(14f * sx, 14f * sy),
             style = Stroke(width = 1.5.dp.toPx())
         )
         drawRoundRect(
-            color = Color(0xFF1E1B4B),
+            color = BotanicalMoss,
             topLeft = Offset(78f * sx, 52f * sy),
             size = Size(30f * sx, 20f * sy),
             cornerRadius = CornerRadius(10f * sx, 10f * sy)
         )
         drawCircle(
-            color = Color(0xFF10E584),
+            color = BotanicalLime,
             radius = 4f * sx,
             center = Offset(88f * sx, 62f * sy)
         )
@@ -424,7 +435,7 @@ fun DailyTrendSparklineCanvas(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = "No posted spending points in this period.",
+                text = "No spending activity in this period yet.",
                 fontSize = 11.sp,
                 color = xc.textSecondary
             )
@@ -537,7 +548,7 @@ fun YearlyGroupedBarsCanvas(
                                 .width(6.dp)
                                 .height(max(4f, expRatio * 80f).dp)
                                 .clip(RoundedCornerShape(topStart = 3.dp, topEnd = 3.dp))
-                                .background(xc.rose)
+                                .background(xc.expenseInk)
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
@@ -559,7 +570,7 @@ fun YearlyGroupedBarsCanvas(
             Spacer(modifier = Modifier.width(5.dp))
             Text("Income", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = xc.textSecondary)
             Spacer(modifier = Modifier.width(14.dp))
-            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(xc.rose))
+            Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(xc.expenseInk))
             Spacer(modifier = Modifier.width(5.dp))
             Text("Expenses", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = xc.textSecondary)
             Spacer(modifier = Modifier.width(10.dp))
@@ -587,7 +598,7 @@ fun XpendTransactionRow(
         isCancelled -> xc.textMuted
         isInc -> xc.mint
         isNeutral -> xc.cyan
-        else -> xc.rose
+        else -> xc.expenseInk
     }
     val prefix = when {
         isInc -> "+"

@@ -398,7 +398,7 @@ fun AuthScreen(
                             text = if (isCreateAccount) {
                                 "Complete a quick 3-step setup after verification."
                             } else {
-                                "Sign in to access your financial command center."
+                                "Sign in to access your money tracker."
                             },
                             fontSize = 12.sp,
                             color = xc.textSecondary
@@ -435,7 +435,7 @@ fun AuthScreen(
                                         "Sign Up",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (isCreateAccount) Color.White else xc.textSecondary
+                                        color = if (isCreateAccount) xc.onAccent else xc.textSecondary
                                     )
                                 }
                                 Box(
@@ -456,7 +456,7 @@ fun AuthScreen(
                                         "Log In",
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = if (!isCreateAccount) Color.White else xc.textSecondary
+                                        color = if (!isCreateAccount) xc.onAccent else xc.textSecondary
                                     )
                                 }
                             }

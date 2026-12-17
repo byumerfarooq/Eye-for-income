@@ -56,10 +56,11 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.HeroBalanceCard
 import com.example.ui.components.XpendAmbientCanvas
 import com.example.ui.components.XpendLogoEmblem
+import com.example.ui.theme.BotanicalLime
+import com.example.ui.theme.BotanicalMoss
+import com.example.ui.theme.BotanicalSage
 import com.example.ui.theme.LedgerTypography
 import com.example.ui.theme.LocalXpendColors
-import com.example.ui.theme.XpendCtaIndigo
-import com.example.ui.theme.XpendCtaViolet
 import kotlinx.coroutines.delay
 
 @Composable
@@ -101,9 +102,9 @@ fun XpendSplashScreen(
 
     val messages = remember {
         listOf(
-            "Initializing deterministic ledger...",
-            "Verifying double-entry invariants...",
-            "Loading Pakistan-first PKR & audit engine...",
+            "Setting up your money tracker...",
+            "Loading your accounts & budgets...",
+            "Preparing your monthly overview...",
             "Ready! Launching xpend..."
         )
     }
@@ -146,21 +147,21 @@ fun XpendSplashScreen(
                             .size(96.dp)
                             .scale(ring1Scale)
                             .alpha(ring1Alpha)
-                            .border(1.5.dp, xc.mint, RoundedCornerShape(32.dp))
+                            .border(1.5.dp, BotanicalLime, RoundedCornerShape(32.dp))
                     )
                     Box(
                         modifier = Modifier
                             .offset(y = floatY.dp)
                             .size(96.dp)
-                            .shadow(24.dp, RoundedCornerShape(28.dp), ambientColor = XpendCtaViolet, spotColor = XpendCtaViolet)
+                            .shadow(16.dp, RoundedCornerShape(28.dp), ambientColor = BotanicalSage, spotColor = BotanicalMoss)
                             .clip(RoundedCornerShape(28.dp))
-                            .background(Brush.linearGradient(listOf(XpendCtaViolet, XpendCtaIndigo, Color(0xFF10E584))))
-                            .border(1.5.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(28.dp)),
+                            .background(Brush.linearGradient(listOf(BotanicalMoss, BotanicalSage)))
+                            .border(1.5.dp, BotanicalLime.copy(alpha = 0.55f), RoundedCornerShape(28.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = "x",
-                            color = Color.White,
+                            color = BotanicalLime,
                             fontSize = 48.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
@@ -209,7 +210,7 @@ fun XpendSplashScreen(
                                 .fillMaxWidth(progress)
                                 .height(6.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Brush.horizontalGradient(listOf(xc.purple, xc.cyan, xc.mint)))
+                                .background(Brush.horizontalGradient(listOf(xc.mint, xc.lime)))
                         )
                     }
                     Row(
@@ -287,7 +288,7 @@ fun XpendWelcomeScreen(
                     )
 
                     Text(
-                        text = "Unify banks, mobile wallets, cash, income streams, debts, and audits in one calm command center.",
+                        text = "Unify banks, mobile wallets, cash, income, budgets, and reports in one calm place.",
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
                         color = xc.textSecondary
@@ -298,9 +299,9 @@ fun XpendWelcomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         listOf(
-                            Triple("100%", "Deterministic", xc.mint),
-                            Triple("Chat + Voice", "Draft & Confirm", xc.cyan),
-                            Triple("Auditable", "CSV & Ledger", xc.purple)
+                            Triple("Clear", "Budgets & Goals", xc.textPrimary),
+                            Triple("Chat + Voice", "Quick Entry", xc.textPrimary),
+                            Triple("Reports", "CSV & History", xc.textPrimary)
                         ).forEach { (headline, sub, accent) ->
                             Column(
                                 modifier = Modifier
@@ -359,26 +360,26 @@ fun XpendIntroSlidesScreen(
     val xc = LocalXpendColors.current
     val slides = remember {
         listOf(
-            IntroSlide(
+                IntroSlide(
                 badge = "01 / 03 • Complete Picture",
                 emoji = "🏦",
-                title = "Complete Financial Management",
-                desc = "Track net worth, liquid cash across all macro and micro bank accounts, and liabilities without mixing transfers with income.",
-                highlight = "Own-account transfers never inflate income or expenses."
+                title = "Simple Money Tracking",
+                desc = "Track your balances across banks, mobile wallets, and cash without mixing transfers with income.",
+                highlight = "Moving money between your own accounts never counts as spending."
             ),
             IntroSlide(
-                badge = "02 / 03 • Effortless Logging",
+                badge = "02 / 03 • Effortless Entry",
                 emoji = "🎙️",
-                title = "Smart Chat & Voice Logging",
-                desc = "Speak or type naturally: “I spent Rs. 500 on petrol today.” Review the structured card and confirm before anything posts.",
-                highlight = "Xpend prepares drafts; deterministic logic updates balances."
+                title = "Quick Chat & Voice Entry",
+                desc = "Speak or type naturally: “I spent Rs. 500 on petrol today.” Review the details and confirm before saving.",
+                highlight = "Always lets you review every detail before saving."
             ),
             IntroSlide(
-                badge = "03 / 03 • Realistic Guidance",
+                badge = "03 / 03 • Clear Planning",
                 emoji = "🧭",
-                title = "Financial Planning & Wealth",
-                desc = "No artificial optimism. xpend diagnoses your real surplus across Stability, Security, and Growth stages so every rupee has direction.",
-                highlight = "Build your emergency buffer and audit every category."
+                title = "Category Budgets & Goals",
+                desc = "Set dedicated monthly budgets per category, follow your spending progress, and build savings goals smoothly.",
+                highlight = "Stay on track with clear monthly budgets and reports."
             )
         )
     }
@@ -402,7 +403,7 @@ fun XpendIntroSlidesScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(slide.badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.cyan)
+                Text(slide.badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = xc.textSecondary)
                 Text(
                     text = "Skip",
                     fontSize = 12.sp,
@@ -428,8 +429,8 @@ fun XpendIntroSlidesScreen(
                         modifier = Modifier
                             .size(80.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(Brush.linearGradient(listOf(xc.purple.copy(alpha = 0.28f), xc.mint.copy(alpha = 0.20f))))
-                            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(24.dp)),
+                            .background(Brush.linearGradient(listOf(xc.lime.copy(alpha = 0.35f), xc.glassSubtle)))
+                            .border(1.dp, xc.glassBorderStrong, RoundedCornerShape(24.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(slide.emoji, fontSize = 36.sp)
@@ -459,7 +460,7 @@ fun XpendIntroSlidesScreen(
                             text = "✓ ${slide.highlight}",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = xc.mint,
+                            color = xc.textPrimary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -479,7 +480,7 @@ fun XpendIntroSlidesScreen(
                                 .height(8.dp)
                                 .width(if (i == idx) 28.dp else 8.dp)
                                 .clip(CircleShape)
-                                .background(if (i == idx) xc.purple else xc.textMuted.copy(alpha = 0.4f))
+                                .background(if (i == idx) xc.lime else xc.textMuted.copy(alpha = 0.4f))
                                 .clickable { idx = i }
                         )
                     }

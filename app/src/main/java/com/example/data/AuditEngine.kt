@@ -343,18 +343,28 @@ object AuditEngine {
     ): AiParsedTransactionDraft {
         val raw = input.trim()
         val lower = raw.lowercase()
-        val match = Regex("(\\d[\\d,]*(?:\\.\\d+)?)").find(raw.replace(",", ""))
-        val parsedVal = match?.value?.toDoubleOrNull() ?: 1500.0
-        val amountPkr = if (currencyCode == "PKR") parsedVal else convertToPkr(parsedVal, currencyCode)
+        val match = Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k)?\\b", RegexOption.IGNORE_CASE).find(raw)
+        val parsedVal = match?.let { m ->
+            val base = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: 0.0
+            if (m.groupValues[2].equals("k", ignoreCase = true)) base * 1000.0 else base
+        } ?: 0.0
+        val hasExplicitAmount = parsedVal > 0.0
+        val amountPkr = if (!hasExplicitAmount) {
+            0.0
+        } else if (currencyCode == "PKR") {
+            parsedVal
+        } else {
+            convertToPkr(parsedVal, currencyCode)
+        }
 
         val txType = when {
-            Regex("(received|earned|salary|income|bonus|freelance|client paid|mila|aaye)").containsMatchIn(lower) ->
+            Regex("(received|earned|salary|income|bonus|freelance|client paid|mila|aaye|aaya)").containsMatchIn(lower) ->
                 XpendTxType.INCOME
             Regex("(transfer|moved|sent to my|top.?up|bheje|bheja)").containsMatchIn(lower) ->
                 XpendTxType.TRANSFER
             Regex("(saving|emergency pot|earmark|bachat)").containsMatchIn(lower) ->
                 XpendTxType.SAVINGS
-            Regex("(mutual fund|invest|gold|stock)").containsMatchIn(lower) ->
+            Regex("(mutual fund|invest|gold|stock|crypto|psx)").containsMatchIn(lower) ->
                 XpendTxType.INVESTMENT
             Regex("(loan|installment|qist|emi)").containsMatchIn(lower) ->
                 XpendTxType.LOAN_REPAYMENT
@@ -362,78 +372,102 @@ object AuditEngine {
         }
 
         var category = when (txType) {
-            XpendTxType.INCOME -> "Salary"
+            XpendTxType.INCOME -> categories.firstOrNull { it.entryType() == EntryType.INCOME }?.name ?: "Salary"
             XpendTxType.TRANSFER -> "Own Transfer"
             XpendTxType.SAVINGS -> "Emergency Fund"
             XpendTxType.INVESTMENT -> "Gold & Funds"
             XpendTxType.LOAN_REPAYMENT -> "Personal Loan"
-            XpendTxType.EXPENSE -> "Food & Dining"
+            XpendTxType.EXPENSE -> categories.firstOrNull { it.entryType() == EntryType.EXPENSE }?.name ?: "Food & Dining"
         }
         var subcategory = "General"
 
         if (txType == XpendTxType.EXPENSE) {
             when {
-                Regex("(petrol|fuel|travel|ticket|flight|hotel|trip)").containsMatchIn(lower) -> {
-                    category = categories.firstOrNull { it.name.contains("Travel", true) }?.name ?: "Travel"
-                    subcategory = "Fuel"
+                Regex("(petrol|fuel|diesel|cng|shell|total parco|pso|flight|hotel|trip)").containsMatchIn(lower) -> {
+                    category = categories.firstOrNull {
+                        it.entryType() == EntryType.EXPENSE &&
+                            (it.name.contains("Travel", true) || it.name.contains("Transport", true))
+                    }?.name ?: "Travel"
+                    subcategory = if (Regex("(petrol|fuel|diesel|cng|shell|pso)").containsMatchIn(lower)) "Fuel" else "Travel"
                 }
-                Regex("(uber|careem|indrive|metro|commute)").containsMatchIn(lower) -> {
-                    category = categories.firstOrNull { it.name.contains("Transport", true) }?.name ?: "Transport"
+                Regex("(uber|careem|indrive|metro|commute|rickshaw|cab|taxi)").containsMatchIn(lower) -> {
+                    category = categories.firstOrNull {
+                        it.entryType() == EntryType.EXPENSE && it.name.contains("Transport", true)
+                    }?.name ?: "Transport"
                     subcategory = "Commute"
                 }
-                Regex("(food|biryani|dinner|lunch|coffee|chai|grocery|groceries|khan|restaurant)").containsMatchIn(lower) -> {
-                    category = categories.firstOrNull { it.name.contains("Food", true) }?.name ?: "Food & Dining"
-                    subcategory = "Dining Out"
+                Regex("(food|biryani|dinner|lunch|breakfast|coffee|chai|burger|pizza|grocery|groceries|gross|khan|restaurant)").containsMatchIn(lower) -> {
+                    category = categories.firstOrNull {
+                        it.entryType() == EntryType.EXPENSE && it.name.contains("Food", true)
+                    }?.name ?: "Food & Dining"
+                    subcategory = if (Regex("(grocery|groceries|gross)").containsMatchIn(lower)) "Groceries" else "Dining Out"
                 }
-                Regex("(rent|house|housing|apartment)").containsMatchIn(lower) -> {
-                    category = categories.firstOrNull { it.name.contains("Housing", true) }?.name ?: "Housing"
+                Regex("(rent|house|housing|apartment|maintenance)").containsMatchIn(lower) -> {
+                    category = categories.firstOrNull {
+                        it.entryType() == EntryType.EXPENSE && it.name.contains("Housing", true)
+                    }?.name ?: "Housing"
                     subcategory = "Rent"
                 }
-                Regex("(electricity|bill|internet|wifi|gas|lesco|stormfiber)").containsMatchIn(lower) -> {
-                    category = categories.firstOrNull { it.name.contains("Bills", true) }?.name ?: "Bills & Utilities"
+                Regex("(electricity|bill|internet|wifi|gas|lesco|stormfiber|nayatel|bijli|water|phone|recharge)").containsMatchIn(lower) -> {
+                    category = categories.firstOrNull {
+                        it.entryType() == EntryType.EXPENSE && it.name.contains("Bills", true)
+                    }?.name ?: "Bills & Utilities"
                     subcategory = "Utilities"
                 }
-                Regex("(clothes|shoes|shopping|daraz|mall)").containsMatchIn(lower) -> {
-                    category = categories.firstOrNull { it.name.contains("Shopping", true) }?.name ?: "Shopping"
+                Regex("(clothes|shoes|shopping|daraz|mall|shirt)").containsMatchIn(lower) -> {
+                    category = categories.firstOrNull {
+                        it.entryType() == EntryType.EXPENSE && it.name.contains("Shopping", true)
+                    }?.name ?: "Shopping"
                     subcategory = "Apparel"
                 }
-                Regex("(doctor|medicine|pharmacy|health|clinix)").containsMatchIn(lower) -> {
-                    category = categories.firstOrNull { it.name.contains("Health", true) }?.name ?: "Health"
+                Regex("(doctor|medicine|pharmacy|health|clinix|hospital|dentist)").containsMatchIn(lower) -> {
+                    category = categories.firstOrNull {
+                        it.entryType() == EntryType.EXPENSE && it.name.contains("Health", true)
+                    }?.name ?: "Health"
                     subcategory = "Pharmacy"
                 }
             }
         } else if (txType == XpendTxType.INCOME && Regex("(freelance|upwork|fiverr|client|usd)").containsMatchIn(lower)) {
-            category = "Freelancing"
+            category = categories.firstOrNull {
+                it.entryType() == EntryType.INCOME && it.name.contains("Freelanc", true)
+            }?.name ?: "Freelancing"
             subcategory = "Client Milestone"
         }
 
-        val fallbackAcc = accounts.firstOrNull() ?: StarterAccounts.defaults.first()
-        var fromAccId = fallbackAcc.id
-        if (lower.contains("sadapay")) {
-            fromAccId = accounts.firstOrNull { it.name.contains("SadaPay", true) }?.id ?: fromAccId
-        } else if (lower.contains("cash") || lower.contains("wallet")) {
-            fromAccId = accounts.firstOrNull { it.type == AccountType.CASH }?.id ?: fromAccId
-        } else if (lower.contains("meezan") || lower.contains("bank")) {
-            fromAccId = accounts.firstOrNull { it.type == AccountType.BANK }?.id ?: fromAccId
+        val activeAccs = accounts.ifEmpty { StarterAccounts.defaults }
+        val mentionedAccs = activeAccs.mapNotNull { acc ->
+            val words = acc.name.lowercase().split(Regex("\\s+")).filter { it.length >= 3 }
+            val idx = words.mapNotNull { w -> lower.indexOf(w).takeIf { it >= 0 } }.minOrNull()
+            if (idx != null) idx to acc else null
+        }.sortedBy { it.first }.map { it.second }
+
+        val fromAcc = when {
+            mentionedAccs.isNotEmpty() -> mentionedAccs.first()
+            lower.contains("cash") -> activeAccs.firstOrNull { it.type == AccountType.CASH } ?: activeAccs.first()
+            lower.contains("wallet") || lower.contains("sadapay") || lower.contains("nayapay") || lower.contains("easypaisa") || lower.contains("jazzcash") ->
+                activeAccs.firstOrNull { it.type == AccountType.WALLET } ?: activeAccs.first()
+            lower.contains("bank") || lower.contains("card") ->
+                activeAccs.firstOrNull { it.type == AccountType.BANK } ?: activeAccs.first()
+            else -> activeAccs.first()
         }
 
-        val toAccId = if (txType == XpendTxType.TRANSFER || txType == XpendTxType.SAVINGS) {
-            if (lower.contains("sadapay") && fromAccId != "acc-sadapay") {
-                accounts.firstOrNull { it.id == "acc-sadapay" }?.id
-            } else if (txType == XpendTxType.SAVINGS) {
-                accounts.firstOrNull { it.type == AccountType.SAVINGS }?.id
-            } else {
-                accounts.firstOrNull { it.id != fromAccId }?.id
-            }
+        val toAcc = if (txType == XpendTxType.TRANSFER || txType == XpendTxType.SAVINGS) {
+            mentionedAccs.firstOrNull { it.id != fromAcc.id }
+                ?: if (txType == XpendTxType.SAVINGS) {
+                    activeAccs.firstOrNull { it.type == AccountType.SAVINGS && it.id != fromAcc.id }
+                        ?: activeAccs.firstOrNull { it.id != fromAcc.id }
+                } else {
+                    activeAccs.firstOrNull { it.id != fromAcc.id }
+                }
         } else {
             null
         }
 
         val methodLabel = when {
             lower.contains("cash") -> "Cash"
-            lower.contains("sadapay") -> "SadaPay Wallet"
             lower.contains("card") -> "Debit Card"
-            lower.contains("bank") || lower.contains("meezan") -> "Bank Transfer"
+            fromAcc.type == AccountType.WALLET -> "${fromAcc.name.substringBefore(" ")} Wallet"
+            fromAcc.type == AccountType.BANK || lower.contains("bank") -> "Bank Transfer"
             else -> "AI Confirmed"
         }
 
@@ -443,10 +477,10 @@ object AuditEngine {
             category = category,
             subcategory = subcategory,
             title = if (raw.length > 48) raw.take(48) + "…" else raw.ifEmpty { "$category Entry" },
-            accountId = fromAccId,
-            toAccountId = toAccId,
+            accountId = fromAcc.id,
+            toAccountId = toAcc?.id,
             paymentMethodLabel = methodLabel,
-            confidenceLabel = if (match != null) "Offline Quick Parse — Verify" else "Amount Estimated — Please Verify",
+            confidenceLabel = if (hasExplicitAmount) "Offline Quick Parse — Verify" else "Amount Missing — Enter Below",
             isOfflineFallback = true
         )
     }

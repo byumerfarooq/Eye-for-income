@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AuditEngine
@@ -88,10 +89,11 @@ fun HomeDashboardScreen(
     onOpenAlerts: () -> Unit,
     onAddIncome: () -> Unit,
     onAddExpense: () -> Unit,
-    onOpenAudit: () -> Unit,
     onOpenCategoryAudit: (String) -> Unit,
     onOpenPlanning: () -> Unit,
     onSelectTransaction: (FinanceTransaction) -> Unit,
+    topInset: Dp = 0.dp,
+    bottomInset: Dp = 0.dp,
     modifier: Modifier = Modifier
 ) {
     val xc = LocalXpendColors.current
@@ -117,7 +119,7 @@ fun HomeDashboardScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 110.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp + topInset, bottom = 110.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Header row
@@ -129,39 +131,19 @@ fun HomeDashboardScreen(
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "Your Money 💰",
+                        text = "Your Money",
                         fontSize = 22.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = xc.textPrimary,
                         maxLines = 1
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Welcome back, $firstName",
-                            fontSize = 11.5.sp,
-                            color = xc.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = xc.mint.copy(alpha = 0.16f)
-                        ) {
-                            Text(
-                                text = financialStage.badgeText,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = xc.mint,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
+                    Text(
+                        text = "Welcome back, $firstName • ${financialStage.label}",
+                        fontSize = 11.5.sp,
+                        color = xc.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Box {
@@ -209,14 +191,14 @@ fun HomeDashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onPreviousMonth, modifier = Modifier.size(44.dp).testTag("home_prev_month")) {
+                    IconButton(onClick = onPreviousMonth, modifier = Modifier.size(48.dp).testTag("home_prev_month")) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Previous month", tint = xc.textPrimary)
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(selectedMonth.displayLabel(), fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
-                        Text("${monthExpenseTxs.size} posted expenses", fontSize = 10.sp, color = xc.textSecondary)
+                        Text("${monthExpenseTxs.size} expenses this month", fontSize = 10.sp, color = xc.textSecondary)
                     }
-                    IconButton(onClick = onNextMonth, modifier = Modifier.size(44.dp).testTag("home_next_month")) {
+                    IconButton(onClick = onNextMonth, modifier = Modifier.size(48.dp).testTag("home_next_month")) {
                         Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Next month", tint = xc.textPrimary)
                     }
                 }
@@ -237,7 +219,7 @@ fun HomeDashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = "TOTAL LIQUID BALANCE",
+                                text = "TOTAL BALANCE",
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 0.8.sp,
@@ -260,14 +242,14 @@ fun HomeDashboardScreen(
                         Text(
                             text = if (hideBalances) "••••••" else AuditEngine.formatMoney(totalLiquidBalance, currency),
                             style = LedgerTypography.heroAmount,
-                            color = xc.mint,
+                            color = xc.textPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = (if (auditSummary.netCashMovement >= 0) xc.mint else xc.rose).copy(alpha = 0.16f)
+                            color = if (auditSummary.netCashMovement >= 0) xc.lime.copy(alpha = 0.3f) else xc.glassSubtle
                         ) {
                             val sign = if (auditSummary.netCashMovement >= 0) "↗ +" else "↘ "
                             val movementLabel = if (hideBalances) "••••••" else AuditEngine.formatMoney(auditSummary.netCashMovement, currency)
@@ -275,7 +257,7 @@ fun HomeDashboardScreen(
                                 text = "$sign$movementLabel net (${selectedMonth.shortLabel()})",
                                 fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (auditSummary.netCashMovement >= 0) xc.mint else xc.rose,
+                                color = if (auditSummary.netCashMovement >= 0) xc.textPrimary else xc.expenseInk,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
                             )
                         }
@@ -290,17 +272,17 @@ fun HomeDashboardScreen(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = xc.glassSubtle,
+                        color = xc.lime,
                         border = BorderStroke(1.dp, xc.glassBorderStrong),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .clickable(onClick = onAddIncome)
                             .testTag("home_add_money_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("↓ Add Money", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
+                            Text("↓ Add Income", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.onLime)
                         }
                     }
                     Surface(
@@ -309,13 +291,13 @@ fun HomeDashboardScreen(
                         border = BorderStroke(1.dp, xc.glassBorderStrong),
                         modifier = Modifier
                             .weight(1f)
-                            .height(44.dp)
+                            .height(48.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .clickable(onClick = onAddExpense)
                             .testTag("home_send_money_button")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            Text("↑ Log Spend", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.rose)
+                            Text("↑ Add Expense", fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = xc.expenseInk)
                         }
                     }
                 }
@@ -337,13 +319,13 @@ fun HomeDashboardScreen(
                 HomeKpiBox(
                     title = "EXPENSES",
                     amount = if (hideBalances) "••••••" else AuditEngine.formatMoney(auditSummary.expenses, currency),
-                    accent = xc.rose,
+                    accent = xc.expenseInk,
                     modifier = Modifier.weight(1f)
                 )
                 HomeKpiBox(
                     title = "SAVINGS",
                     amount = if (hideBalances) "••••••" else AuditEngine.formatMoney(totalSavingsBalance, currency),
-                    accent = xc.purple,
+                    accent = xc.textPrimary,
                     modifier = Modifier.weight(1f)
                 )
             }
@@ -352,45 +334,22 @@ fun HomeDashboardScreen(
         // Expenses Breakdown Card (Interactive Donut + List/Grid + Category Drill-Down)
         item {
             GlassCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                            text = "${strings.monthlyExpensesTitle} • ${selectedMonth.shortLabel()}",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = xc.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Tap slice or row to isolate • Audit for ledger",
-                            fontSize = 10.5.sp,
-                            color = xc.textSecondary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = xc.purple.copy(alpha = 0.16f),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .clickable(onClick = onOpenAudit)
-                    ) {
-                        Text(
-                            text = "Audit →",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = xc.purple,
-                            maxLines = 1,
-                            softWrap = false,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                        )
-                    }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "${strings.monthlyExpensesTitle} • ${selectedMonth.shortLabel()}",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = xc.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "Tap a slice or category to filter",
+                        fontSize = 10.5.sp,
+                        color = xc.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -413,13 +372,13 @@ fun HomeDashboardScreen(
                             color = xc.textPrimary
                         )
                         Text(
-                            text = "Log an expense manually, via Xpend Chat, or via Voice to see category insights.",
+                            text = "Add an expense manually, by chat, or by voice to see your spending breakdown.",
                             fontSize = 11.sp,
                             color = xc.textSecondary
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         CtaGradientButton(
-                            text = "+ Log Expense",
+                            text = "+ Add Expense",
                             onClick = onAddExpense,
                             modifier = Modifier.width(180.dp)
                         )
@@ -495,7 +454,7 @@ fun HomeDashboardScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Focused: ${isolatedSummary.category.name} (${AuditEngine.formatMoney(isolatedSummary.spent, currency)})",
+                                    text = "Selected: ${isolatedSummary.category.name} (${AuditEngine.formatMoney(isolatedSummary.spent, currency)})",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = xc.textPrimary,
@@ -504,10 +463,10 @@ fun HomeDashboardScreen(
                                     modifier = Modifier.weight(1f).padding(end = 8.dp)
                                 )
                                 Text(
-                                    text = "Drill Audit →",
+                                    text = "See Details →",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = xc.cyan,
+                                    color = xc.mint,
                                     maxLines = 1,
                                     softWrap = false,
                                     modifier = Modifier
@@ -570,7 +529,7 @@ fun HomeDashboardScreen(
                                         Text(
                                             text = if (hideBalances) "••••••" else "-${AuditEngine.formatMoney(tx.amount, currency)}",
                                             style = LedgerTypography.rowAmount,
-                                            color = xc.rose
+                                            color = xc.expenseInk
                                         )
                                     }
                                 }
@@ -598,7 +557,7 @@ fun HomeDashboardScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("MONTHLY GOAL TRACKER", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.purple)
+                            Text("MAIN SAVINGS GOAL", fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = xc.mint)
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(primaryGoal.name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = xc.textPrimary)
                             Text("Target ${primaryGoal.deadline}", fontSize = 10.5.sp, color = xc.textSecondary)
@@ -618,7 +577,7 @@ fun HomeDashboardScreen(
                                 .fillMaxWidth(pct / 100f)
                                 .height(7.dp)
                                 .clip(RoundedCornerShape(999.dp))
-                                .background(Brush.horizontalGradient(listOf(xc.purple, xc.mint)))
+                                .background(xc.lime)
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
@@ -628,15 +587,6 @@ fun HomeDashboardScreen(
                     }
                 }
             }
-        }
-
-        // Bottom Insights & Audit CTA
-        item {
-            CtaGradientButton(
-                text = "🚀 View Financial Insights & Audit Reports",
-                onClick = onOpenAudit,
-                modifier = Modifier.fillMaxWidth().testTag("home_open_audit_cta")
-            )
         }
     }
 }
