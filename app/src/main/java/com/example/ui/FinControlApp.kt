@@ -143,7 +143,7 @@ import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.MonthlyAuditScreen
 import com.example.ui.screens.OnboardingOb1Screen
 import com.example.ui.screens.OnboardingOb2Screen
-import com.example.ui.screens.OnboardingWizardScreen
+import com.example.ui.screens.FinancialOnboardingScreen
 import com.example.ui.screens.PlanningKamaitiScreen
 import com.example.ui.screens.ProfileWealthScreen
 import com.example.ui.screens.XpendSplashScreen
@@ -233,7 +233,7 @@ fun AppContent() {
 
     var preAuthStage by rememberSaveable { mutableStateOf(PreAuthStage.SPLASH) }
     var splashCompleted by rememberSaveable { mutableStateOf(false) }
-    var initialSignupMode by rememberSaveable { mutableStateOf(true) }
+    var initialSignupMode by rememberSaveable { mutableStateOf(false) }
 
     if (!splashCompleted) {
         XpendSplashScreen(
@@ -268,6 +268,7 @@ fun AppContent() {
                         sessionStore.signOutLocal()
                         sessionStore.setStorageMode(StorageMode.UNDECIDED)
                         AuthHelper.signOut(credentialManager, scope)
+                        initialSignupMode = false
                         preAuthStage = PreAuthStage.AUTH
                     },
                     onBackupLocalToGoogleCloud = {},
@@ -297,6 +298,7 @@ fun AppContent() {
                     dataSource = roomDataSource,
                     onSignOut = {
                         sessionStore.signOutLocal()
+                        initialSignupMode = false
                         preAuthStage = PreAuthStage.AUTH
                     },
                     onBackupLocalToGoogleCloud = { showMessage ->
@@ -414,7 +416,7 @@ fun AppContent() {
                                 preAuthStage = PreAuthStage.AUTH
                             },
                             onContinueToOb2 = {
-                                initialSignupMode = true
+                                initialSignupMode = false
                                 preAuthStage = PreAuthStage.INTRO_SLIDES
                             }
                         )
@@ -430,7 +432,7 @@ fun AppContent() {
                             },
                             onContinueToAuth = {
                                 sessionStore.markIntroSeen()
-                                initialSignupMode = true
+                                initialSignupMode = false
                                 preAuthStage = PreAuthStage.AUTH
                             }
                         )
@@ -440,16 +442,18 @@ fun AppContent() {
                         AuthScreen(
                             roomDataSource = roomDataSource,
                             initialSignupMode = initialSignupMode,
-                            onBack = { preAuthStage = PreAuthStage.WELCOME },
+                            onBack = if (!sessionStore.hasSeenIntro()) {
+                                { preAuthStage = PreAuthStage.WELCOME }
+                            } else {
+                                null
+                            },
                             onGoogleAuthSuccess = {
                                 sessionStore.markIntroSeen()
                                 currentGoogleUser = Firebase.auth.currentUser
                                 sessionStore.setStorageMode(StorageMode.GOOGLE_CLOUD)
                             },
-                            onLocalAuthSuccess = { session, isNew ->
-                                if (!isNew) {
-                                    sessionStore.markIntroSeen()
-                                }
+                            onLocalAuthSuccess = { session, _ ->
+                                sessionStore.markIntroSeen()
                                 sessionStore.setLocalSession(session)
                             }
                         )
@@ -490,12 +494,13 @@ private fun XpendAuthenticatedRoot(
 
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
     var showOnboardingWizard by rememberSaveable { mutableStateOf(false) }
+    var holdingOnboardingConfirm by remember { mutableStateOf(false) }
 
-    LaunchedEffect(userProfile?.onboardingCompleted) {
+    LaunchedEffect(userProfile?.onboardingCompleted, holdingOnboardingConfirm) {
         val prof = userProfile
         if (prof != null && !prof.onboardingCompleted) {
             showOnboardingWizard = true
-        } else if (prof != null && prof.onboardingCompleted) {
+        } else if (prof != null && prof.onboardingCompleted && !holdingOnboardingConfirm) {
             showOnboardingWizard = false
         }
     }
@@ -510,36 +515,39 @@ private fun XpendAuthenticatedRoot(
     }
 
     if (showOnboardingWizard) {
-        OnboardingWizardScreen(
+        FinancialOnboardingScreen(
             initialName = userProfile?.displayName?.ifBlank { initialAccountName } ?: initialAccountName,
-            onCompleteOnboarding = { fullName, country, currencyCode, timezone, occupation, entryModes, aiConsent,
-                                     selectedIncomes, salaryEmployer, salaryAmount, freelancePlatform, freelanceAmount,
-                                     accounts, primaryGoal, includeKamaiti, goldValue, loanRemaining, loadSampleTransactions,
-                                     incomeStreams, wealthAssets ->
+            onCompleteOnboarding = { payload, onSaved ->
+                holdingOnboardingConfirm = true
                 viewModel.completeOnboarding(
-                    fullName = fullName,
-                    country = country,
-                    currencyCode = currencyCode,
-                    timezone = timezone,
-                    occupation = occupation,
-                    entryModes = entryModes,
-                    aiConsent = aiConsent,
-                    selectedIncomes = selectedIncomes,
-                    salaryEmployer = salaryEmployer,
-                    salaryAmount = salaryAmount,
-                    freelancePlatform = freelancePlatform,
-                    freelanceAmount = freelanceAmount,
-                    accounts = accounts,
-                    primaryGoal = primaryGoal,
-                    includeKamaiti = includeKamaiti,
-                    goldValue = goldValue,
-                    loanRemaining = loanRemaining,
-                    loadSampleTransactions = loadSampleTransactions,
-                    incomeStreams = incomeStreams,
-                    wealthAssets = wealthAssets
+                    fullName = payload.fullName,
+                    country = payload.country,
+                    currencyCode = payload.currencyCode,
+                    timezone = payload.timezone,
+                    occupation = userProfile?.profileRole?.ifBlank { "Personal Finance" } ?: "Personal Finance",
+                    entryModes = listOf("Manual"),
+                    aiConsent = false,
+                    selectedIncomes = payload.selectedIncomes,
+                    salaryEmployer = payload.salaryEmployer,
+                    salaryAmount = payload.salaryAmount,
+                    freelancePlatform = payload.freelancePlatform,
+                    freelanceAmount = payload.freelanceAmount,
+                    accounts = payload.accounts,
+                    primaryGoal = payload.primaryGoal,
+                    includeKamaiti = false,
+                    goldValue = payload.goldValue,
+                    loanRemaining = payload.loanRemaining,
+                    loadSampleTransactions = false,
+                    incomeStreams = payload.incomeStreams,
+                    wealthAssets = payload.wealthAssets,
+                    monthlyTargetBudget = payload.monthlyTargetBudget
                 ) {
-                    showOnboardingWizard = false
+                    onSaved()
                 }
+            },
+            onNavigateHome = {
+                holdingOnboardingConfirm = false
+                showOnboardingWizard = false
             }
         )
         return

@@ -91,6 +91,7 @@ enum class CurrencyOption(val code: String, val symbol: String, val displayName:
     GBP("GBP", "£", "British Pound (£)"),
     INR("INR", "₹", "Indian Rupee (₹)"),
     AED("AED", "د.إ ", "UAE Dirham (د.إ)"),
+    SAR("SAR", "SAR ", "Saudi Riyal (SAR)"),
     JPY("JPY", "¥", "Japanese Yen (¥)"),
     CAD("CAD", "C$", "Canadian Dollar (C$)"),
     AUD("AUD", "A$", "Australian Dollar (A$)");

@@ -38,4 +38,180 @@
     <string name="ob2_goal_status">On track</string>
     <string name="ob2_insight_label">Insight</string>
     <string name="ob2_insight_value">Smart Tip</string>
+
+    <!-- Authentication -->
+    <string name="auth_brand_name">xpend</string>
+    <string name="auth_tagline">Money Follows My Brother.</string>
+    <string name="auth_tab_login">Login</string>
+    <string name="auth_tab_signup">Signup</string>
+    <string name="auth_email_label">Email Address</string>
+    <string name="auth_email_placeholder">Enter your email address</string>
+    <string name="auth_password_label">Password</string>
+    <string name="auth_login_password_placeholder">Enter your password</string>
+    <string name="auth_signup_password_placeholder">Create a password</string>
+    <string name="auth_confirm_password_label">Confirm Password</string>
+    <string name="auth_confirm_password_placeholder">Confirm your password</string>
+    <string name="auth_forgot_password">Forgot Password?</string>
+    <string name="auth_login_cta">Log In</string>
+    <string name="auth_login_loading">Logging in…</string>
+    <string name="auth_signup_cta">Create Account</string>
+    <string name="auth_signup_loading">Creating account…</string>
+    <string name="auth_google_cta">Continue with Google</string>
+    <string name="auth_google_loading">Connecting to Google…</string>
+    <string name="auth_divider_or">or</string>
+    <string name="auth_pw_requirements">Minimum 8 characters with uppercase, lowercase, numbers and symbols.</string>
+    <string name="auth_pw_rule_len">8+ chars</string>
+    <string name="auth_pw_rule_upper">Uppercase</string>
+    <string name="auth_pw_rule_lower">Lowercase</string>
+    <string name="auth_pw_rule_num">Number</string>
+    <string name="auth_pw_rule_sym">Symbol</string>
+    <string name="auth_show_password">Show password</string>
+    <string name="auth_hide_password">Hide password</string>
+    <string name="auth_back_cd">Back</string>
+    <string name="auth_close_cd">Close</string>
+
+    <!-- Validation & Errors -->
+    <string name="auth_err_email_invalid">Please enter a valid email address.</string>
+    <string name="auth_err_login_password_required">Password is required.</string>
+    <string name="auth_err_duplicate_email">An account with this email already exists. Please log in instead.</string>
+    <string name="auth_err_invalid_credentials">Incorrect email or password.</string>
+    <string name="auth_err_password_incomplete">Password does not meet all requirements.</string>
+
+    <!-- OTP Verification -->
+    <string name="otp_title">Verify Your Email</string>
+    <string name="otp_desc">Enter the 4-digit verification code sent to your email address.</string>
+    <string name="otp_resend_in">Resend code in</string>
+    <string name="otp_resend_code">Resend Code</string>
+    <string name="otp_resend_toast">A new verification code was sent (Demo: 1234)</string>
+    <string name="otp_verify_cta">Verify</string>
+    <string name="otp_verify_loading">Verifying…</string>
+    <string name="otp_incorrect_error">Incorrect verification code. Please check your email or use demo code 1234.</string>
+    <string name="otp_expired_error">Code expired. Tap Resend Code to get a fresh one.</string>
+    <string name="otp_demo_hint_prefix">Demo OTP for testing:</string>
+    <string name="otp_demo_hint_code">1234</string>
+    <string name="otp_digit_cd">Digit %1$d</string>
+
+    <!-- Forgot Password Modal -->
+    <string name="forgot_title">Reset Password</string>
+    <string name="forgot_desc">Enter the email address associated with your xpend account and we\'ll send a password reset link.</string>
+    <string name="forgot_success">Reset link sent! Please check your inbox (simulated confirmation).</string>
+    <string name="forgot_send_cta">Send Reset Link</string>
+    <string name="forgot_sending">Sending…</string>
+    <string name="forgot_back_to_login">Back to Login</string>
+
+    <!-- Legal Footer & Modals -->
+    <string name="legal_terms">Terms &amp; Conditions</string>
+    <string name="legal_privacy">Privacy Policy</string>
+    <string name="legal_subscriptions">Subscriptions</string>
+    <string name="legal_close">Close</string>
+    <string name="legal_terms_p1">Placeholder Document — Finalized Terms &amp; Conditions for xpend will be published prior to launch.</string>
+    <string name="legal_terms_p2">xpend provides personal financial management, tracking, and planning tools. It does not provide licensed banking, brokerage, or tax-filing services.</string>
+    <string name="legal_privacy_p1">Placeholder Document — Finalized Privacy Policy for xpend will be published prior to launch.</string>
+    <string name="legal_privacy_p2">xpend never requests banking passwords, ATM PINs, or CVVs for manual tracking. All financial data is protected with strict per-user isolation.</string>
+    <string name="legal_subscriptions_p1">Placeholder Document — Finalized xpend plan pricing and renewal terms will be listed here prior to launch.</string>
+    <string name="legal_subscriptions_p2">Any future premium tier will clearly disclose pricing, billing cycle, and cancellation controls before purchase.</string>
+
+    <!-- 4-Step Financial Onboarding -->
+    <string name="fin_ob_step_format">Step %1$d of 4</string>
+    <string name="fin_ob_skip">Skip</string>
+    <string name="fin_ob_back_cd">Go back</string>
+    <string name="fin_ob_continue">Continue</string>
+    <string name="fin_ob_review_cta">Review My Finances</string>
+    <string name="fin_ob_complete_cta">Complete Setup</string>
+    <string name="fin_ob_saving_cta">Saving your space…</string>
+    <string name="fin_ob_edit_info">Edit Information</string>
+    <string name="fin_ob_optional">Optional</string>
+    <string name="fin_ob_remove">Remove</string>
+    <string name="fin_ob_cancel">Cancel</string>
+    <string name="fin_ob_done">Done</string>
+    <string name="fin_ob_clear">Clear</string>
+    <string name="fin_ob_no_match">No match found</string>
+    <string name="fin_ob_invalid_amount">Enter a valid amount (0 or higher).</string>
+    <string name="fin_ob_success_title">You\'re All Set!</string>
+    <string name="fin_ob_success_subtitle">Your financial space is ready. Opening your dashboard…</string>
+
+    <!-- Step 1: Welcome & Personal Profile -->
+    <string name="fin_ob_s1_title">Welcome to xpend.</string>
+    <string name="fin_ob_s1_subtitle">Let\'s set up your financial space.</string>
+    <string name="fin_ob_full_name">Full Name</string>
+    <string name="fin_ob_full_name_ph">Enter your full name</string>
+    <string name="fin_ob_full_name_err">Please enter your full name (at least 2 characters).</string>
+    <string name="fin_ob_country">Country</string>
+    <string name="fin_ob_country_search_ph">Search country…</string>
+    <string name="fin_ob_currency">Preferred Currency</string>
+    <string name="fin_ob_dob">Date of Birth</string>
+    <string name="fin_ob_dob_ph">Select date of birth</string>
+    <string name="fin_ob_select_country_title">Select Country</string>
+    <string name="fin_ob_select_currency_title">Select Currency</string>
+
+    <!-- Step 2: Income & Accounts -->
+    <string name="fin_ob_s2_title">Your Income &amp; Accounts</string>
+    <string name="fin_ob_s2_subtitle">Add your income sources and where you keep your money.</string>
+    <string name="fin_ob_income_section">Income Sources</string>
+    <string name="fin_ob_income_item_format">Income #%1$d</string>
+    <string name="fin_ob_income_source">Source</string>
+    <string name="fin_ob_income_freq">Frequency</string>
+    <string name="fin_ob_income_amount_format">Amount (%1$s)</string>
+    <string name="fin_ob_income_amount_ph">e.g. 150000</string>
+    <string name="fin_ob_income_add">+ Add Another Income Source</string>
+    <string name="fin_ob_account_section">Financial Accounts</string>
+    <string name="fin_ob_account_item_format">Account #%1$d</string>
+    <string name="fin_ob_account_name">Account Name</string>
+    <string name="fin_ob_account_name_ph">e.g. Meezan Bank</string>
+    <string name="fin_ob_account_type">Account Type</string>
+    <string name="fin_ob_account_balance_format">Current Balance (%1$s)</string>
+    <string name="fin_ob_account_balance_ph">e.g. 250000</string>
+    <string name="fin_ob_account_add">+ Add Another Account</string>
+
+    <!-- Step 3: Financial Position -->
+    <string name="fin_ob_s3_title">Understand Your Financial Position.</string>
+    <string name="fin_ob_s3_subtitle">Add your commitments, savings, assets, and outstanding liabilities.</string>
+    <string name="fin_ob_s3_note">Account balances, savings, and investments are tracked separately to avoid double-counting. Loan proceeds are not income.</string>
+    <string name="fin_ob_exp_title">Monthly Expenses &amp; Commitments</string>
+    <string name="fin_ob_exp_desc">Household, rent, utilities, transport, subscriptions</string>
+    <string name="fin_ob_exp_item_format">Commitment #%1$d</string>
+    <string name="fin_ob_exp_add">+ Add Commitment</string>
+    <string name="fin_ob_exp_amount_ph">Amount</string>
+    <string name="fin_ob_sav_title">Savings &amp; Investments</string>
+    <string name="fin_ob_sav_desc">Emergency fund, general savings, investments</string>
+    <string name="fin_ob_sav_item_format">Savings #%1$d</string>
+    <string name="fin_ob_sav_add">+ Add Savings / Investment</string>
+    <string name="fin_ob_sav_value_ph">Current value</string>
+    <string name="fin_ob_asset_title">Assets</string>
+    <string name="fin_ob_asset_desc">Property, vehicles, gold, other possessions</string>
+    <string name="fin_ob_asset_item_format">Asset #%1$d</string>
+    <string name="fin_ob_asset_name_ph">Asset name (e.g. Honda Civic)</string>
+    <string name="fin_ob_asset_value_ph">Est. value</string>
+    <string name="fin_ob_asset_add">+ Add Asset</string>
+    <string name="fin_ob_liab_title">Liabilities</string>
+    <string name="fin_ob_liab_desc">Loans, credit card debt, other borrowings</string>
+    <string name="fin_ob_liab_item_format">Liability #%1$d</string>
+    <string name="fin_ob_liab_name_ph">Name (e.g. Car Loan)</string>
+    <string name="fin_ob_liab_amount_ph">Outstanding amount</string>
+    <string name="fin_ob_liab_add">+ Add Liability</string>
+
+    <!-- Step 4: Snapshot & Confirmation -->
+    <string name="fin_ob_s4_title">Your Financial Starting Point.</string>
+    <string name="fin_ob_s4_subtitle">Here\'s an overview of your financial picture.</string>
+    <string name="fin_ob_partial_banner">Partial snapshot — you skipped some sections. You can complete them anytime from your dashboard.</string>
+    <string name="fin_ob_nw_label">Estimated Net Worth</string>
+    <string name="fin_ob_nw_unavailable">Add data to calculate</string>
+    <string name="fin_ob_nw_formula">Accounts + Savings/Investments + Assets − Liabilities</string>
+    <string name="fin_ob_metric_income">Monthly Income</string>
+    <string name="fin_ob_metric_expenses">Monthly Expenses</string>
+    <string name="fin_ob_metric_accounts">Account Balances</string>
+    <string name="fin_ob_metric_savings">Savings &amp; Investments</string>
+    <string name="fin_ob_metric_assets">Total Assets</string>
+    <string name="fin_ob_metric_liabilities">Liabilities</string>
+    <string name="fin_ob_not_provided">Not provided</string>
+    <string name="fin_ob_tag_entered_est">Entered / estimated</string>
+    <string name="fin_ob_tag_estimated">Estimated</string>
+    <string name="fin_ob_tag_actual">Actual entered</string>
+    <string name="fin_ob_tag_est_val">Estimated value</string>
+    <string name="fin_ob_tag_outstanding">Outstanding</string>
+    <string name="fin_ob_chart_title">Monthly Cash Flow Comparison</string>
+    <string name="fin_ob_chart_income">Income</string>
+    <string name="fin_ob_chart_expenses">Expenses</string>
+    <string name="fin_ob_review_profile_format">%1$s · %2$s · %3$s</string>
+    <string name="fin_ob_review_edit">Edit</string>
 </resources>
