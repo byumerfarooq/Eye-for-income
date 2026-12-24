@@ -2,6 +2,15 @@ package com.example.ui
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -132,12 +141,12 @@ import com.example.ui.screens.CategoryAuditScreen
 import com.example.ui.screens.ExportAuditDialog
 import com.example.ui.screens.HomeDashboardScreen
 import com.example.ui.screens.MonthlyAuditScreen
+import com.example.ui.screens.OnboardingOb1Screen
+import com.example.ui.screens.OnboardingOb2Screen
 import com.example.ui.screens.OnboardingWizardScreen
 import com.example.ui.screens.PlanningKamaitiScreen
 import com.example.ui.screens.ProfileWealthScreen
-import com.example.ui.screens.XpendIntroSlidesScreen
 import com.example.ui.screens.XpendSplashScreen
-import com.example.ui.screens.XpendWelcomeScreen
 import com.example.ui.screens.YearlyAuditScreen
 import com.example.ui.sheets.AddFinancialEventSheet
 import com.example.ui.sheets.AlertsNotificationModal
@@ -230,10 +239,10 @@ fun AppContent() {
         XpendSplashScreen(
             isReturningSession = isSignedIn,
             onSplashFinished = {
-                splashCompleted = true
                 if (!isSignedIn) {
                     preAuthStage = if (sessionStore.hasSeenIntro()) PreAuthStage.AUTH else PreAuthStage.WELCOME
                 }
+                splashCompleted = true
             }
         )
         return
@@ -368,50 +377,83 @@ fun AppContent() {
         }
 
         else -> {
-            when (preAuthStage) {
-                PreAuthStage.SPLASH,
-                PreAuthStage.WELCOME -> {
-                    XpendWelcomeScreen(
-                        onGetStarted = {
-                            initialSignupMode = true
-                            preAuthStage = PreAuthStage.INTRO_SLIDES
-                        },
-                        onExistingSignIn = {
-                            sessionStore.markIntroSeen()
-                            initialSignupMode = false
-                            preAuthStage = PreAuthStage.AUTH
-                        }
-                    )
-                }
-
-                PreAuthStage.INTRO_SLIDES -> {
-                    XpendIntroSlidesScreen(
-                        onBackToWelcome = { preAuthStage = PreAuthStage.WELCOME },
-                        onContinueToAuth = {
-                            sessionStore.markIntroSeen()
-                            initialSignupMode = true
-                            preAuthStage = PreAuthStage.AUTH
-                        }
-                    )
-                }
-
-                PreAuthStage.AUTH -> {
-                    AuthScreen(
-                        roomDataSource = roomDataSource,
-                        initialSignupMode = initialSignupMode,
-                        onBack = { preAuthStage = PreAuthStage.WELCOME },
-                        onGoogleAuthSuccess = {
-                            sessionStore.markIntroSeen()
-                            currentGoogleUser = Firebase.auth.currentUser
-                            sessionStore.setStorageMode(StorageMode.GOOGLE_CLOUD)
-                        },
-                        onLocalAuthSuccess = { session, isNew ->
-                            if (!isNew) {
+            val transitionEase = remember { CubicBezierEasing(0.22f, 1f, 0.36f, 1f) }
+            AnimatedContent(
+                targetState = preAuthStage,
+                transitionSpec = {
+                    val isForward = targetState.ordinal >= initialState.ordinal
+                    if (initialState == PreAuthStage.SPLASH) {
+                        (fadeIn(tween(420, easing = transitionEase)) +
+                            scaleIn(initialScale = 0.985f, animationSpec = tween(420, easing = transitionEase)))
+                            .togetherWith(fadeOut(tween(260, easing = transitionEase)))
+                    } else if (isForward) {
+                        (fadeIn(tween(340, easing = transitionEase)) +
+                            slideInHorizontally(tween(360, easing = transitionEase)) { it / 10 })
+                            .togetherWith(
+                                fadeOut(tween(240, easing = transitionEase)) +
+                                    slideOutHorizontally(tween(320, easing = transitionEase)) { -it / 12 }
+                            )
+                    } else {
+                        (fadeIn(tween(340, easing = transitionEase)) +
+                            slideInHorizontally(tween(360, easing = transitionEase)) { -it / 10 })
+                            .togetherWith(
+                                fadeOut(tween(240, easing = transitionEase)) +
+                                    slideOutHorizontally(tween(320, easing = transitionEase)) { it / 12 }
+                            )
+                    }
+                },
+                label = "pre_auth_transition"
+            ) { stage ->
+                when (stage) {
+                    PreAuthStage.SPLASH,
+                    PreAuthStage.WELCOME -> {
+                        OnboardingOb1Screen(
+                            onSkipToAuth = {
                                 sessionStore.markIntroSeen()
+                                initialSignupMode = false
+                                preAuthStage = PreAuthStage.AUTH
+                            },
+                            onContinueToOb2 = {
+                                initialSignupMode = true
+                                preAuthStage = PreAuthStage.INTRO_SLIDES
                             }
-                            sessionStore.setLocalSession(session)
-                        }
-                    )
+                        )
+                    }
+
+                    PreAuthStage.INTRO_SLIDES -> {
+                        OnboardingOb2Screen(
+                            onBackToOb1 = { preAuthStage = PreAuthStage.WELCOME },
+                            onSkipToAuth = {
+                                sessionStore.markIntroSeen()
+                                initialSignupMode = false
+                                preAuthStage = PreAuthStage.AUTH
+                            },
+                            onContinueToAuth = {
+                                sessionStore.markIntroSeen()
+                                initialSignupMode = true
+                                preAuthStage = PreAuthStage.AUTH
+                            }
+                        )
+                    }
+
+                    PreAuthStage.AUTH -> {
+                        AuthScreen(
+                            roomDataSource = roomDataSource,
+                            initialSignupMode = initialSignupMode,
+                            onBack = { preAuthStage = PreAuthStage.WELCOME },
+                            onGoogleAuthSuccess = {
+                                sessionStore.markIntroSeen()
+                                currentGoogleUser = Firebase.auth.currentUser
+                                sessionStore.setStorageMode(StorageMode.GOOGLE_CLOUD)
+                            },
+                            onLocalAuthSuccess = { session, isNew ->
+                                if (!isNew) {
+                                    sessionStore.markIntroSeen()
+                                }
+                                sessionStore.setLocalSession(session)
+                            }
+                        )
+                    }
                 }
             }
         }

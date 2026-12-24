@@ -1,3 +1,41 @@
 <resources>
     <string name="app_name">xpend</string>
+    <string name="splash_app_name">Xpend</string>
+    <string name="splash_tagline">Money Follows My Brother</string>
+    <string name="splash_logo_content_description">Xpend logo</string>
+
+    <!-- Onboarding OB1 -->
+    <string name="ob1_skip">Skip</string>
+    <string name="ob1_heading">Your Entire Financial Life.</string>
+    <string name="ob1_description">Manage your income, expenses, savings, and assets in one place.</string>
+    <string name="ob1_continue">Continue</string>
+    <string name="ob1_pagination_cd">Onboarding step 1 of 2</string>
+    <string name="ob1_ecosystem_cd">Xpend financial management ecosystem connecting bank, income, savings wallet, expenses, and analytics</string>
+    <string name="ob1_node_bank">Bank</string>
+    <string name="ob1_node_income">Income</string>
+    <string name="ob1_node_inflow">+ Inflow</string>
+    <string name="ob1_node_savings">Savings</string>
+    <string name="ob1_node_wallet">Wallet</string>
+    <string name="ob1_node_expense">Expense</string>
+    <string name="ob1_node_outflow">− Outflow</string>
+    <string name="ob1_node_analytics">Analytics</string>
+
+    <!-- Onboarding OB2 -->
+    <string name="ob2_skip">Skip</string>
+    <string name="ob2_heading">Plan Smarter for a Better Future.</string>
+    <string name="ob2_description">Make smarter financial decisions with intelligent insights, chat, voice, and financial planning tools designed around your goals.</string>
+    <string name="ob2_continue">Continue</string>
+    <string name="ob2_pagination_cd">Onboarding step 2 of 2</string>
+    <string name="ob2_stage_cd">Xpend intelligent planning illustration showing AI chat assistant, voice input, smart insights, financial growth trajectory, and goal progress ring</string>
+    <string name="ob2_growth_title">Growth Trajectory</string>
+    <string name="ob2_growth_tag">Future Plan</string>
+    <string name="ob2_ai_title">Xpend AI</string>
+    <string name="ob2_ai_live">Live</string>
+    <string name="ob2_ai_prompt">Spent Rs. 500 on petrol</string>
+    <string name="ob2_ai_reply">Transport · Cash · Confirm?</string>
+    <string name="ob2_goal_percent">72%</string>
+    <string name="ob2_goal_title">Goal</string>
+    <string name="ob2_goal_status">On track</string>
+    <string name="ob2_insight_label">Insight</string>
+    <string name="ob2_insight_value">Smart Tip</string>
 </resources>

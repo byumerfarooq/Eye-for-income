@@ -41,8 +41,8 @@ class LocalSessionStore(context: Context) {
     }
 
     private fun readThemeMode(): AppThemeMode {
-        val raw = prefs.getString(KEY_THEME_MODE, AppThemeMode.LIGHT.name)
-        return AppThemeMode.entries.firstOrNull { it.name == raw } ?: AppThemeMode.LIGHT
+        val raw = prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name)
+        return AppThemeMode.entries.firstOrNull { it.name == raw } ?: AppThemeMode.SYSTEM
     }
 
     private fun readLocalSession(): LocalSession? {

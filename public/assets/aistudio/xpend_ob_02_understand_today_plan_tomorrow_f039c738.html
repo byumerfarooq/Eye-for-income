@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>XPEND | OB 02: Smart Plan, Better Future</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       1. STUDIO SHELL & BASE TYPOGRAPHY
+       ========================================================================== */
+    :root {
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(37, 99, 235, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 82% 88%, rgba(14, 165, 233, 0.10) 0%, transparent 45%),
+        linear-gradient(135deg, #040914 0%, #081226 52%, #020611 100%);
+      color: #F8FAFC;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .studio-header {
+      background: rgba(6, 16, 36, 0.84);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      z-index: 40;
+    }
+
+    .ctrl-group {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      gap: 2px;
+    }
+
+    .ctrl-btn {
+      padding: 6px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #CBD5E1;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn:hover {
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .ctrl-btn.active {
+      background: linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.42);
+    }
+
+    /* ==========================================================================
+       2. SMARTPHONE MOCKUP FRAME (360 x 760) & THEME TOKENS
+       ========================================================================== */
+    .stage-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px 40px;
+      gap: 38px;
+      flex-wrap: wrap;
+    }
+
+    .phone-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .phone-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #93C5FD;
+      margin-bottom: 10px;
+      opacity: 0.88;
+    }
+
+    .phone-card {
+      width: 360px;
+      max-width: 92vw;
+      height: 760px;
+      max-height: calc(100vh - 110px);
+      min-height: 640px;
+      border-radius: 36px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: background 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    /* Dark Theme */
+    .phone-card.theme-dark {
+      background:
+        radial-gradient(circle at 50% 34%, rgba(59, 130, 246, 0.16) 0%, transparent 56%),
+        radial-gradient(circle at 82% 10%, rgba(14, 165, 233, 0.11) 0%, transparent 40%),
+        linear-gradient(180deg, #060B16 0%, #091121 55%, #0B1426 100%);
+      color: #F8FAFC;
+      --text-primary: #F8FAFC;
+      --text-secondary: #94A3B8;
+      --surface-glass: rgba(15, 23, 42, 0.72);
+      --surface-border: rgba(148, 163, 184, 0.16);
+      --surface-shadow: 0 20px 42px -14px rgba(0, 0, 0, 0.72);
+      --bubble-user: rgba(30, 41, 59, 0.90);
+      --bubble-ai: rgba(37, 99, 235, 0.18);
+      --bubble-ai-border: rgba(56, 189, 248, 0.32);
+      --accent-blue: #0EA5E9;
+      --accent-primary: #3B82F6;
+      --cta-bg: linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%);
+      --cta-shadow: 0 12px 28px -8px rgba(14, 165, 233, 0.50);
+      --dot-inactive: rgba(148, 163, 184, 0.30);
+      --ring-track: rgba(148, 163, 184, 0.18);
+      --cutout-bg: #080F1E;
+      --skip-hover: rgba(255, 255, 255, 0.08);
+      --notch-bg: #020617;
+      box-shadow:
+        0 32px 72px -16px rgba(0, 0, 0, 0.82),
+        0 0 0 1px rgba(59, 130, 246, 0.20),
+        0 0 0 7px #0b1220;
+    }
+
+    /* Light Theme */
+    .phone-card.theme-light {
+      background:
+        radial-gradient(circle at 50% 34%, rgba(37, 99, 235, 0.07) 0%, transparent 58%),
+        radial-gradient(circle at 82% 8%, rgba(2, 132, 199, 0.06) 0%, transparent 40%),
+        linear-gradient(180deg, #FFFFFF 0%, #F7FAFE 62%, #F1F6FC 100%);
+      color: #0B1426;
+      --text-primary: #0B1426;
+      --text-secondary: #475569;
+      --surface-glass: rgba(255, 255, 255, 0.88);
+      --surface-border: rgba(15, 23, 42, 0.08);
+      --surface-shadow: 0 18px 36px -14px rgba(15, 23, 42, 0.13);
+      --bubble-user: #F1F5F9;
+      --bubble-ai: rgba(37, 99, 235, 0.09);
+      --bubble-ai-border: rgba(37, 99, 235, 0.20);
+      --accent-blue: #0284C7;
+      --accent-primary: #2563EB;
+      --cta-bg: linear-gradient(135deg, #2563EB 0%, #0EA5E9 100%);
+      --cta-shadow: 0 12px 26px -8px rgba(37, 99, 235, 0.42);
+      --dot-inactive: rgba(15, 23, 42, 0.16);
+      --ring-track: rgba(15, 23, 42, 0.10);
+      --cutout-bg: #F8FBFF;
+      --skip-hover: rgba(15, 23, 42, 0.06);
+      --notch-bg: #0f172a;
+      box-shadow:
+        0 32px 72px -16px rgba(0, 0, 0, 0.56),
+        0 0 0 1px rgba(255, 255, 255, 0.92),
+        0 0 0 7px #1e293b;
+    }
+
+    /* Status Bar & Home Indicator */
+    .phone-status {
+      height: 44px;
+      padding: 12px 22px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      z-index: 25;
+      flex-shrink: 0;
+      color: var(--text-primary);
+    }
+
+    .dynamic-island {
+      width: 92px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--notch-bg);
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 30;
+    }
+
+    .home-bar {
+      height: 22px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      z-index: 25;
+    }
+
+    .home-bar-pill {
+      width: 118px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--text-primary);
+      opacity: 0.22;
+    }
+
+    /* ==========================================================================
+       3. SCREEN VIEWS & SMOOTH TRANSITIONS
+       ========================================================================== */
+    .screen-host {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .screen-view {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 6px 24px 12px;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(14px) scale(0.985);
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .screen-view.is-active {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+    }
+
+    .ob-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 0 6px;
+      flex-shrink: 0;
+    }
+
+    .skip-btn {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .skip-btn:hover {
+      color: var(--text-primary);
+      background: var(--skip-hover);
+      border-color: var(--surface-border);
+    }
+
+    /* ==========================================================================
+       4. OB 02: AI ASSISTANT, VOICE, GOALS & GROWTH ILLUSTRATION
+       ========================================================================== */
+    .ob2-stage {
+      position: relative;
+      width: 100%;
+      flex: 1;
+      min-height: 300px;
+      max-height: 365px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 6px 0 12px;
+    }
+
+    .glass-node {
+      background: var(--surface-glass);
+      border: 1px solid var(--surface-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--surface-shadow);
+    }
+
+    /* Background Lower Accent: Financial Growth Trajectory Card */
+    .growth-backdrop {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      width: 288px;
+      height: 118px;
+      transform: translateX(-50%) translateY(14px) scale(0.95);
+      border-radius: 22px;
+      padding: 12px 14px 10px;
+      z-index: 1;
+      opacity: 0;
+      overflow: hidden;
+    }
+
+    .is-active .growth-backdrop {
+      animation: growthCardIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+    }
+
+    @keyframes growthCardIn {
+      to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+    }
+
+    .growth-line {
+      stroke-dasharray: 340;
+      stroke-dashoffset: 340;
+    }
+
+    .is-active .growth-line {
+      animation: strokeDraw 1.25s cubic-bezier(0.22, 1, 0.36, 1) 0.35s forwards;
+    }
+
+    .growth-area {
+      opacity: 0;
+    }
+
+    .is-active .growth-area {
+      animation: fadeOnly 0.8s ease 0.7s forwards;
+    }
+
+    .growth-dot {
+      opacity: 0;
+      transform-origin: 248px 18px;
+      transform: scale(0.2);
+    }
+
+    .is-active .growth-dot {
+      animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 1.3s forwards;
+    }
+
+    /* Central AI Financial Assistant Card */
+    .ai-assistant-card {
+      position: relative;
+      z-index: 5;
+      width: 244px;
+      border-radius: 22px;
+      padding: 14px;
+      margin-top: -18px;
+      opacity: 0;
+      transform: translateY(16px) scale(0.94);
+    }
+
+    .is-active .ai-assistant-card {
+      animation: cardEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.24s forwards;
+    }
+
+    .ai-prompt-bubble {
+      background: var(--bubble-user);
+      border-radius: 14px 14px 4px 14px;
+      padding: 8px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-left: auto;
+      width: fit-content;
+      max-width: 92%;
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    .is-active .ai-prompt-bubble {
+      animation: cardEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards;
+    }
+
+    .ai-reply-bubble {
+      background: var(--bubble-ai);
+      border: 1px solid var(--bubble-ai-border);
+      border-radius: 14px 14px 14px 4px;
+      padding: 8px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: fit-content;
+      max-width: 98%;
+      opacity: 0;
+      transform: translateY(8px);
+    }
+
+    .is-active .ai-reply-bubble {
+      animation: cardEnter 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.85s forwards;
+    }
+
+    /* Satellite Floating Chips */
+    .sat-chip {
+      position: absolute;
+      z-index: 8;
+      opacity: 0;
+      transform: translateY(12px) scale(0.9);
+    }
+
+    /* Top-Left Smart Insight Chip */
+    .sat-insight {
+      top: 18px;
+      left: 0;
+      border-radius: 16px;
+      padding: 8px 11px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .is-active .sat-insight {
+      animation: cardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.42s forwards,
+                 floatA 5.2s ease-in-out 1.0s infinite;
+    }
+
+    /* Top-Right Voice Waveform Pill */
+    .sat-voice {
+      top: 10px;
+      right: 0;
+      border-radius: 999px;
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .is-active .sat-voice {
+      animation: cardEnter 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.50s forwards,
+                 floatB 4.8s ease-in-out 1.05s infinite;
+    }
+
+    .voice-bars {
+      display: inline-flex;
+      align-items: center;
+      gap: 2.5px;
+      height: 16px;
+    }
+
+    .voice-bar {
+      width: 2.6px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #38BDF8 0%, #2563EB 100%);
+      animation: wavePulse 1.15s ease-in-out infinite;
+    }
+    .voice-bar:nth-child(1) { height: 6px; animation-delay: 0s; }
+    .voice-bar:nth-child(2) { height: 13px; animation-delay: 0.14s; }
+    .voice-bar:nth-child(3) { height: 16px; animation-delay: 0.28s; }
+    .voice-bar:nth-child(4) { height: 10px; animation-delay: 0.42s; }
+    .voice-bar:nth-child(5) { height: 7px; animation-delay: 0.56s; }
+
+    @keyframes wavePulse {
+      0%, 100% { transform: scaleY(0.45); opacity: 0.65; }
+      50% { transform: scaleY(1); opacity: 1; }
+    }
+
+    /* Bottom-Left Circular Goal Progress Ring */
+    .sat-goal {
+      bottom: 8px;
+      left: 0;
+      border-radius: 20px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+
+    .is-active .sat-goal {
+      animation: cardEnter 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.62s forwards,
+                 floatA 5.8s ease-in-out 1.2s infinite;
+    }
+
+    .goal-arc {
+      stroke-dasharray: 113.1; /* 2 * PI * 18 */
+      stroke-dashoffset: 113.1;
+    }
+
+    .is-active .goal-arc {
+      animation: goalFill 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.8s forwards;
+    }
+
+    @keyframes goalFill {
+      to { stroke-dashoffset: 31.67; } /* 72% filled -> 28% remaining */
+    }
+
+    @keyframes strokeDraw { to { stroke-dashoffset: 0; } }
+    @keyframes fadeOnly { to { opacity: 1; } }
+    @keyframes popIn { to { opacity: 1; transform: scale(1); } }
+    @keyframes cardEnter { to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes floatA {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+    @keyframes floatB {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(5px); }
+    }
+
+    /* Typography & Bottom Section */
+    .ob-copy {
+      text-align: center;
+      padding: 0 2px;
+      flex-shrink: 0;
+      opacity: 0;
+      transform: translateY(12px);
+    }
+
+    .is-active .ob-copy {
+      animation: cardEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.56s forwards;
+    }
+
+    .ob-headline {
+      font-size: 25px;
+      font-weight: 800;
+      line-height: 1.2;
+      letter-spacing: -0.025em;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .ob-desc {
+      font-size: 13px;
+      line-height: 1.62;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin: 10px 0 0;
+    }
+
+    .ob-footer {
+      margin-top: 22px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+      opacity: 0;
+      transform: translateY(10px);
+    }
+
+    .is-active .ob-footer {
+      animation: cardEnter 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.68s forwards;
+    }
+
+    .cta-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 16px;
+      border: none;
+      background: var(--cta-bg);
+      color: #FFFFFF;
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: var(--cta-shadow);
+      transition: transform 0.16s ease, filter 0.16s ease;
+    }
+
+    .cta-btn:hover { filter: brightness(1.06); }
+    .cta-btn:active { transform: scale(0.98); }
+
+    /* Second of two onboarding indicators */
+    .ob-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .ob-dot-inactive {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--dot-inactive);
+    }
+
+    .ob-dot-active {
+      width: 24px;
+      height: 6px;
+      border-radius: 999px;
+      background: var(--accent-blue);
+      box-shadow: 0 0 10px rgba(14, 165, 233, 0.48);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .goal-arc { stroke-dashoffset: 31.67 !important; }
+      .growth-line { stroke-dashoffset: 0 !important; }
+      .growth-area, .growth-dot, .growth-backdrop, .ai-assistant-card,
+      .ai-prompt-bubble, .ai-reply-bubble, .sat-chip, .ob-copy, .ob-footer {
+        opacity: 1 !important;
+        transform: none !important;
+      }
+      .growth-backdrop { transform: translateX(-50%) !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Outer Studio Control Bar -->
+  <header class="studio-header px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0EA5E9] flex items-center justify-center shadow-lg">
+        <svg width="19" height="19" viewBox="0 0 168 152" fill="none">
+          <path d="M36 22 H62 L134 128 H108 Z" fill="#FFFFFF" opacity="0.88"/>
+          <path d="M24 126 C52 104, 96 64, 128 32" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round"/>
+          <path d="M114 26 L146 18 L138 50 Z" fill="#FFFFFF"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm font-extrabold tracking-tight text-white">XPEND · OB 02</h1>
+        <p class="text-[11px] text-slate-400">Smart Plan, Better Future</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <!-- View Mode Switcher -->
+      <div class="ctrl-group" role="group" aria-label="View Mode">
+        <button class="ctrl-btn active" data-view="side-by-side" onclick="OB02Studio.setView('side-by-side')">Side-by-Side</button>
+        <button class="ctrl-btn" data-view="dark" onclick="OB02Studio.setView('dark')">Dark</button>
+        <button class="ctrl-btn" data-view="light" onclick="OB02Studio.setView('light')">Light</button>
+      </div>
+
+      <!-- Handoff & Replay Buttons -->
+      <div class="ctrl-group" role="group" aria-label="Playback Controls">
+        <button class="ctrl-btn" onclick="OB02Studio.setScreen('ob01')">← From OB 01</button>
+        <button class="ctrl-btn" onclick="OB02Studio.replay()">↻ Replay Animation</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Stage -->
+  <main class="stage-area" id="stage-area"></main>
+
+  <script>
+    const OB02Studio = {
+      view: 'side-by-side', // 'side-by-side' | 'dark' | 'light'
+      screen: 'ob02',       // 'ob01' | 'ob02' | 'auth'
+
+      init() {
+        this.render();
+      },
+
+      setView(mode) {
+        this.view = mode;
+        document.querySelectorAll('[data-view]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.view === mode);
+        });
+        this.render();
+      },
+
+      setScreen(target) {
+        this.screen = target;
+        this.render();
+      },
+
+      replay() {
+        this.render();
+      },
+
+      /* Finalized Xpend Interlocking X-Arrow Logo (No animated inner stroke) */
+      brandLogoSvg(size, prefix, cutoutColor) {
+        return `
+          <svg width="${size}" height="${Math.round(size * 0.9)}" viewBox="0 0 168 152" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="${prefix}-back" x1="28" y1="18" x2="132" y2="132" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#00D2FF"/>
+                <stop offset="48%" stop-color="#007BFF"/>
+                <stop offset="100%" stop-color="#003EB3"/>
+              </linearGradient>
+              <linearGradient id="${prefix}-front" x1="16" y1="126" x2="146" y2="16" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#004EC7"/>
+                <stop offset="45%" stop-color="#008BFF"/>
+                <stop offset="82%" stop-color="#00C6FF"/>
+                <stop offset="100%" stop-color="#00D4FF"/>
+              </linearGradient>
+            </defs>
+            <path d="M32 22 H62 C66 22 69 24 72 28 L138 122 C140 125 138 128 134 128 H106 C102 128 99 126 96 122 L30 28 C28 25 30 22 32 22 Z" fill="url(#${prefix}-back)"/>
+            <path d="M16 124 C48 110 88 74 128 34" stroke="${cutoutColor}" stroke-width="20" stroke-linecap="round"/>
+            <path d="M29 84 C9 112 16 137 44 126 C68 117 99 87 132 48 L119 36 C87 72 57 101 38 108 C25 113 21 98 31 81 Z" fill="url(#${prefix}-front)"/>
+            <path d="M111 26 L149 12 L139 50 L127 36 Z" fill="url(#${prefix}-front)"/>
+          </svg>
+        `;
+      },
+
+      buildPhone(theme) {
+        const isDark = theme === 'dark';
+        const pfx = isDark ? 'dk' : 'lt';
+        const cutout = isDark ? '#080F1E' : '#F8FBFF';
+
+        return `
+          <div class="phone-wrapper">
+            ${this.view === 'side-by-side' ? `<div class="phone-label">${isDark ? 'Dark Theme' : 'Light Theme'}</div>` : ''}
+            <div class="phone-card ${isDark ? 'theme-dark' : 'theme-light'}">
+              <div class="dynamic-island"></div>
+              <div class="phone-status">
+                <span>9:41</span>
+                <div class="flex items-center gap-1.5" aria-hidden="true">
+                  <!-- Signal Icon -->
+                  <svg width="13" height="10" viewBox="0 0 14 10" fill="currentColor">
+                    <rect x="0" y="6" width="2.2" height="4" rx="0.6"/>
+                    <rect x="3.8" y="4" width="2.2" height="6" rx="0.6"/>
+                    <rect x="7.6" y="2" width="2.2" height="8" rx="0.6"/>
+                    <rect x="11.4" y="0" width="2.2" height="10" rx="0.6"/>
+                  </svg>
+                  <!-- Wi-Fi Icon -->
+                  <svg width="13" height="10" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                    <path d="M1.5 4.2C5.2 0.8 10.8 0.8 14.5 4.2"/>
+                    <path d="M4.2 7C6.4 5 9.6 5 11.8 7"/>
+                    <circle cx="8" cy="10" r="1" fill="currentColor" stroke="none"/>
+                  </svg>
+                  <!-- Battery Icon -->
+                  <svg width="18" height="10" viewBox="0 0 22 11" fill="none">
+                    <rect x="0.8" y="0.8" width="17.4" height="9.4" rx="2.6" stroke="currentColor" stroke-width="1.2" opacity="0.8"/>
+                    <rect x="2.6" y="2.6" width="12.5" height="5.8" rx="1.2" fill="currentColor"/>
+                    <rect x="19.4" y="3.4" width="1.8" height="4.2" rx="0.8" fill="currentColor" opacity="0.7"/>
+                  </svg>
+                </div>
+              </div>
+
+              <div class="screen-host">
+                <!-- SCREEN 1: MINIMAL OB 01 HANDOFF STUB -->
+                <section class="screen-view ${this.screen === 'ob01' ? 'is-active' : ''} items-center justify-center text-center">
+                  <div class="glass-node p-6 rounded-3xl w-full space-y-4">
+                    <span class="text-[10px] font-extrabold uppercase tracking-widest px-3 py-1 rounded-full" style="background: rgba(37, 99, 235, 0.16); color: var(--accent-blue);">OB 01 Handoff Stub</span>
+                    <div class="flex justify-center">${this.brandLogoSvg(46, `${pfx}-ob1`, cutout)}</div>
+                    <h3 class="text-xl font-extrabold" style="color: var(--text-primary);">Your Entire Financial Life. One Place.</h3>
+                    <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">
+                      Tap Continue below to preview the smooth transition from <strong>OB 01 → OB 02</strong>.
+                    </p>
+                    <button class="cta-btn" onclick="OB02Studio.setScreen('ob02')">Continue → OB 02</button>
+                  </div>
+                </section>
+
+                <!-- SCREEN 2: OB 02 — Smart Plan, Better Future -->
+                <section class="screen-view ${this.screen === 'ob02' ? 'is-active' : ''} justify-between">
+                  <!-- Top Bar -->
+                  <div class="ob-topbar">
+                    <div class="flex items-center gap-2">
+                      ${this.brandLogoSvg(26, `${pfx}-tb`, cutout)}
+                      <span class="text-[13px] font-extrabold tracking-tight" style="color: var(--text-primary);">Xpend</span>
+                    </div>
+                    <button class="skip-btn" onclick="OB02Studio.setScreen('auth')">Skip</button>
+                  </div>
+
+                  <!-- Coherent Central Illustration: AI Assistant + Voice + Goal Ring + Insight + Growth -->
+                  <div class="ob2-stage" aria-hidden="true">
+
+                    <!-- Background Lower Accent: Financial Growth Trajectory Chart -->
+                    <div class="growth-backdrop glass-node">
+                      <div class="flex items-center justify-between mb-1">
+                        <span class="text-[9px] font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Growth Trajectory</span>
+                        <span class="text-[9px] font-extrabold" style="color: var(--accent-blue);">Future Plan</span>
+                      </div>
+                      <svg viewBox="0 0 260 72" width="100%" height="72" fill="none">
+                        <defs>
+                          <linearGradient id="${pfx}-areaGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stop-color="#0EA5E9" stop-opacity="0.34"/>
+                            <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0"/>
+                          </linearGradient>
+                          <linearGradient id="${pfx}-lineGrad" x1="0" y1="0" x2="1" y2="0">
+                            <stop offset="0%" stop-color="#2563EB"/>
+                            <stop offset="100%" stop-color="#38BDF8"/>
+                          </linearGradient>
+                        </defs>
+                        <path class="growth-area" d="M4 60 C46 56, 78 44, 120 40 C162 36, 196 26, 248 18 L248 70 L4 70 Z" fill="url(#${pfx}-areaGrad)"/>
+                        <path class="growth-line" d="M4 60 C46 56, 78 44, 120 40 C162 36, 196 26, 248 18" stroke="url(#${pfx}-lineGrad)" stroke-width="2.6" stroke-linecap="round"/>
+                        <g class="growth-dot">
+                          <circle cx="248" cy="18" r="8" fill="#0EA5E9" opacity="0.24"/>
+                          <circle cx="248" cy="18" r="4" fill="#38BDF8" stroke="#FFFFFF" stroke-width="1.5"/>
+                        </g>
+                      </svg>
+                    </div>
+                    <!-- Floating Top-Right: Animated Voice Waveform Pill -->
+                    <div class="sat-chip sat-voice glass-node">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--accent-blue)" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" y1="19" x2="12" y2="22"/>
+                      </svg>
+                      <div class="voice-bars">
+                        <span class="voice-bar"></span>
+                        <span class="voice-bar"></span>
+                        <span class="voice-bar"></span>
+                        <span class="voice-bar"></span>
+                        <span class="voice-bar"></span>
+                      </div>
+                    </div>
+
+                    <!-- Central Layered Glassmorphism AI Financial Assistant Card -->
+                    <div class="ai-assistant-card glass-node">
+                      <div class="flex items-center justify-between mb-3">
+                        <div class="flex items-center gap-1.5">
+                          <span class="w-2 h-2 rounded-full bg-[#0EA5E9] shadow-[0_0_8px_#0EA5E9]"></span>
+                          <span class="text-[11px] font-extrabold tracking-tight" style="color: var(--text-primary);">Xpend AI</span>
+                        </div>
+                        <span class="text-[9px] font-bold uppercase tracking-wider" style="color: var(--text-secondary);">Live</span>
+                      </div>
+
+                      <div class="space-y-2.5">
+                        <!-- User Prompt Bubble -->
+                        <div class="ai-prompt-bubble">
+                          Spent Rs. 500 on petrol
+                        </div>
+
+                        <!-- AI Confirmation Draft Bubble -->
+                        <div class="ai-reply-bubble">
+                          <span class="w-4 h-4 rounded-full flex items-center justify-center shrink-0" style="background: rgba(14, 165, 233, 0.22); color: var(--accent-blue);">
+                            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                              <polyline points="20 6 9 17 4 12"/>
+                            </svg>
+                          </span>
+                          <span>Transport · Cash · Confirm?</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Floating Bottom-Left: Circular Goal Progress Ring (72%) -->
+                    <div class="sat-chip sat-goal glass-node">
+                      <div class="relative w-11 h-11 flex items-center justify-center">
+                        <svg width="44" height="44" viewBox="0 0 44 44" style="transform: rotate(-90deg);">
+                          <defs>
+                            <linearGradient id="${pfx}-ringGrad" x1="0" y1="0" x2="1" y2="1">
+                              <stop offset="0%" stop-color="#2563EB"/>
+                              <stop offset="100%" stop-color="#38BDF8"/>
+                            </linearGradient>
+                          </defs>
+                          <circle cx="22" cy="22" r="18" fill="none" stroke="var(--ring-track)" stroke-width="3.6"/>
+                          <circle class="goal-arc" cx="22" cy="22" r="18" fill="none" stroke="url(#${pfx}-ringGrad)" stroke-width="3.6" stroke-linecap="round"/>
+                        </svg>
+                        <span class="absolute text-[10px] font-extrabold" style="color: var(--text-primary);">72%</span>
+                      </div>
+                      <div class="leading-tight pr-1">
+                        <div class="flex items-center gap-1">
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--accent-blue)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/>
+                            <line x1="4" y1="22" x2="4" y2="15"/>
+                          </svg>
+                          <span class="text-[10px] font-extrabold" style="color: var(--text-primary);">Goal</span>
+                        </div>
+                        <span class="text-[9px] font-semibold" style="color: var(--text-secondary);">On track</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Headline & Description (Exact Copy) -->
+                  <div class="ob-copy">
+                    <h2 class="ob-headline">Smart Plan, Better Future</h2>
+                    <p class="ob-desc">
+                      Make smarter financial decisions with intelligent insights, chat, voice, and financial planning tools designed around your goals.
+                    </p>
+                  </div>
+
+                  <!-- Bottom Primary CTA + Second of Two Pagination Indicators -->
+                  <div class="ob-footer">
+                    <button class="cta-btn" onclick="OB02Studio.setScreen('auth')">Continue</button>
+                    <div class="ob-dots" aria-label="Onboarding step 2 of 2">
+                      <span class="ob-dot-inactive"></span>
+                      <span class="ob-dot-active"></span>
+                    </div>
+                  </div>
+                </section>
+
+                <!-- SCREEN 3: MINIMAL AUTHENTICATION PLACEHOLDER STUB -->
+                <section class="screen-view ${this.screen === 'auth' ? 'is-active' : ''} items-center justify-center text-center">
+                  <div class="glass-node p-6 rounded-3xl w-full space-y-4">
+                    <div class="flex justify-center">${this.brandLogoSvg(48, `${pfx}-auth`, cutout)}</div>
+                    <h3 class="text-2xl font-extrabold tracking-tight" style="color: var(--text-primary);">Authentication</h3>
+                    <p class="text-xs leading-relaxed" style="color: var(--text-secondary);">
+                      Sign in or create your account to continue.
+                    </p>
+                    <button class="cta-btn" onclick="OB02Studio.setScreen('ob02')">← Back to OB 02</button>
+                  </div>
+                </section>
+              </div>
+
+              <div class="home-bar"><div class="home-bar-pill"></div></div>
+            </div>
+          </div>
+        `;
+      },
+
+      render() {
+        const stage = document.getElementById('stage-area');
+        if (this.view === 'side-by-side') {
+          stage.innerHTML = this.buildPhone('dark') + this.buildPhone('light');
+        } else if (this.view === 'dark') {
+          stage.innerHTML = this.buildPhone('dark');
+        } else {
+          stage.innerHTML = this.buildPhone('light');
+        }
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => OB02Studio.init());
+  </script>
+</body>
+</html>

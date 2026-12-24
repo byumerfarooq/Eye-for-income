@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Xpend — Splash Screen Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       1. BASE & STUDIO PRESENTATION ENVIRONMENT
+       ========================================================================== */
+    :root {
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(0, 140, 255, 0.14) 0%, transparent 45%),
+        radial-gradient(circle at 82% 88%, rgba(0, 210, 255, 0.10) 0%, transparent 45%),
+        linear-gradient(135deg, #060f22 0%, #0a1733 50%, #040a18 100%);
+      color: #F8FAFC;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    .studio-header {
+      background: rgba(8, 19, 41, 0.82);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 1px solid rgba(147, 197, 253, 0.16);
+      z-index: 40;
+    }
+
+    .ctrl-group {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(147, 197, 253, 0.16);
+      gap: 2px;
+    }
+
+    .ctrl-btn {
+      padding: 6px 12px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #CBD5E1;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn:hover {
+      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .ctrl-btn.active {
+      background: linear-gradient(135deg, #0066FF 0%, #00B4FF 100%);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(0, 140, 255, 0.42);
+    }
+
+    /* Full-Screen Presentation Mode */
+    body.presentation-mode .studio-header {
+      display: none !important;
+    }
+    body.presentation-mode .stage-area {
+      padding: 20px !important;
+      min-height: 100vh !important;
+    }
+
+    #exit-presentation-btn {
+      display: none;
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 60;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: rgba(8, 19, 41, 0.86);
+      color: #F8FAFC;
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      cursor: pointer;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+    body.presentation-mode #exit-presentation-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       2. SMARTPHONE MOCKUP FRAME (BORDER-RADIUS: 36PX)
+       ========================================================================== */
+    .stage-area {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 16px 36px;
+      gap: 36px;
+      flex-wrap: wrap;
+    }
+
+    .phone-card {
+      width: 340px;
+      max-width: 92vw;
+      height: 700px;
+      max-height: calc(100vh - 110px);
+      min-height: 580px;
+      border-radius: 36px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      box-shadow:
+        0 30px 70px -15px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.14);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .phone-card.theme-light {
+      background: linear-gradient(180deg, #FFFFFF 0%, #F4FAFF 58%, #E6F3FF 100%);
+      color: #081B3B;
+      --track-bg: rgba(0, 102, 204, 0.14);
+      --blue-deep: #0052CC;
+      --blue-light: #00C6FF;
+      box-shadow:
+        0 30px 70px -15px rgba(0, 0, 0, 0.55),
+        0 0 0 1px rgba(255, 255, 255, 0.9);
+    }
+
+    .phone-card.theme-dark {
+      background: linear-gradient(180deg, #020E24 0%, #041838 56%, #051F47 100%);
+      color: #FFFFFF;
+      --track-bg: rgba(255, 255, 255, 0.12);
+      --blue-deep: #0052CC;
+      --blue-light: #00E5FF;
+      box-shadow:
+        0 30px 70px -15px rgba(0, 0, 0, 0.78),
+        0 0 0 1px rgba(56, 189, 248, 0.18);
+    }
+
+    .phone-label {
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #93C5FD;
+      margin-bottom: 10px;
+      opacity: 0.85;
+    }
+
+    .phone-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* ==========================================================================
+       3. BACKGROUND WAVES & SUBTLE WATERMARKS
+       ========================================================================== */
+    .bg-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 1;
+    }
+
+    .top-waves {
+      position: absolute;
+      top: -6px;
+      left: -10px;
+      width: 112%;
+      height: 210px;
+    }
+
+    .bottom-waves {
+      position: absolute;
+      bottom: -8px;
+      left: -12px;
+      width: 116%;
+      height: 210px;
+    }
+
+    .wave-drift-slow {
+      animation: waveDriftA 9s ease-in-out infinite alternate;
+      transform-origin: center;
+    }
+
+    .wave-drift-med {
+      animation: waveDriftB 7s ease-in-out infinite alternate;
+      transform-origin: center;
+    }
+
+    @keyframes waveDriftA {
+      0% { transform: translateX(-8px) translateY(0px); }
+      100% { transform: translateX(10px) translateY(4px); }
+    }
+
+    @keyframes waveDriftB {
+      0% { transform: translateX(10px) translateY(3px); }
+      100% { transform: translateX(-10px) translateY(-2px); }
+    }
+
+    /* Top-right subtle rising bar chart watermark */
+    .watermark-chart {
+      position: absolute;
+      top: 34px;
+      right: 26px;
+      width: 82px;
+      height: 86px;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .chart-bar {
+      transform-origin: bottom center;
+      transform: scaleY(0);
+      opacity: 0;
+      animation: barRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .chart-bar-1 { animation-delay: 0.22s; }
+    .chart-bar-2 { animation-delay: 0.34s; }
+    .chart-bar-3 { animation-delay: 0.46s; }
+    .chart-bar-4 { animation-delay: 0.58s; }
+
+    .chart-arrow-line {
+      stroke-dasharray: 120;
+      stroke-dashoffset: 120;
+      animation: strokeDraw 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.52s forwards;
+    }
+
+    .chart-arrow-head {
+      opacity: 0;
+      transform-origin: 70px 14px;
+      transform: scale(0.4);
+      animation: arrowPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 1.25s forwards;
+    }
+
+    @keyframes barRise {
+      0% { transform: scaleY(0); opacity: 0; }
+      100% { transform: scaleY(1); opacity: 1; }
+    }
+
+    /* Bottom-right subtle tilted wallet watermark */
+    .watermark-wallet {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      width: 78px;
+      height: 70px;
+      z-index: 2;
+      pointer-events: none;
+      opacity: 0;
+      animation: walletEnter 0.8s ease 0.4s forwards, walletFloat 5.2s ease-in-out 1.2s infinite;
+    }
+
+    @keyframes walletEnter {
+      0% { opacity: 0; transform: rotate(-10deg) translateY(14px); }
+      100% { opacity: 1; transform: rotate(-10deg) translateY(0px); }
+    }
+
+    @keyframes walletFloat {
+      0%, 100% { transform: rotate(-10deg) translateY(0px); }
+      50% { transform: rotate(-7deg) translateY(-6px); }
+    }
+
+    /* ==========================================================================
+       4. CENTER COMPOSITION: LOGO, WORDMARK, TAGLINE, LOADER
+       ========================================================================== */
+    .splash-center {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      width: 100%;
+      padding: 0 24px;
+      margin-top: -12px;
+    }
+
+    .xpend-logo-wrap {
+      width: 168px;
+      height: 152px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin-bottom: 10px;
+    }
+
+    /* Back diagonal thick ribbon entrance */
+    .logo-back-ribbon {
+      transform-origin: 84px 76px;
+      opacity: 0;
+      transform: translate(-18px, -18px) scale(0.92);
+      animation: ribbonSweepIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards;
+    }
+
+    @keyframes ribbonSweepIn {
+      0% { opacity: 0; transform: translate(-18px, -18px) scale(0.92); }
+      100% { opacity: 1; transform: translate(0, 0) scale(1); }
+    }
+
+    /* Sweeping front arrow swoosh entrance */
+    .logo-swoosh-fill {
+      opacity: 0;
+      transform-origin: 84px 76px;
+      transform: scale(0.9);
+      animation: swooshPopIn 0.65s cubic-bezier(0.34, 1.4, 0.64, 1) 0.52s forwards;
+    }
+
+    .logo-arrowhead {
+      opacity: 0;
+      transform-origin: 132px 26px;
+      transform: scale(0.3) rotate(-18deg);
+      animation: arrowPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 1.0s forwards;
+    }
+
+    @keyframes strokeDraw {
+      to { stroke-dashoffset: 0; }
+    }
+
+    @keyframes swooshPopIn {
+      0% { opacity: 0; transform: scale(0.92); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes arrowPop {
+      0% { opacity: 0; transform: scale(0.3) rotate(-12deg); }
+      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    }
+
+    /* Wordmark & Tagline */
+    .xpend-wordmark {
+      font-size: 48px;
+      font-weight: 800;
+      letter-spacing: -0.035em;
+      line-height: 1.04;
+      margin: 0;
+      opacity: 0;
+      transform: translateY(12px);
+      animation: textRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.72s forwards;
+    }
+
+    .theme-light .xpend-wordmark {
+      color: #081B3B;
+    }
+
+    .theme-dark .xpend-wordmark {
+      color: #FFFFFF;
+    }
+
+    .xpend-tagline {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      margin-top: 6px;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: textRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) 0.92s forwards;
+    }
+
+    .theme-light .xpend-tagline {
+      color: #1E3A5F;
+    }
+
+    .theme-dark .xpend-tagline {
+      color: #D4E4F7;
+    }
+
+    @keyframes textRise {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* ==========================================================================
+       5. EXACT V1 CONVERGING DUAL-STROKE LOADER
+       ========================================================================== */
+    .loader-container {
+      margin-top: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      animation: fadeOnly 0.5s ease 1.02s forwards;
+    }
+
+    .v1-loader-track {
+      position: relative;
+      width: 210px;
+      height: 3px;
+      border-radius: 999px;
+      background: var(--track-bg);
+      overflow: hidden;
+    }
+
+    .v1-loader-left, .v1-loader-right {
+      position: absolute;
+      top: 0;
+      height: 100%;
+      width: 50%;
+    }
+
+    .v1-loader-left {
+      left: 0;
+      background: linear-gradient(90deg, var(--blue-deep), var(--blue-light));
+      transform-origin: left center;
+      animation: v1Meet 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+
+    .v1-loader-right {
+      right: 0;
+      background: linear-gradient(270deg, var(--blue-deep), var(--blue-light));
+      transform-origin: right center;
+      animation: v1Meet 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+    }
+
+    @keyframes v1Meet {
+      0% { transform: scaleX(0); opacity: 0.5; }
+      50% { transform: scaleX(1); opacity: 1; }
+      85%, 100% { transform: scaleX(0); opacity: 0.25; }
+    }
+
+    @keyframes fadeOnly {
+      to { opacity: 1; }
+    }
+
+    /* PAUSED STATE */
+    .is-paused *,
+    .is-paused *::before,
+    .is-paused *::after {
+      animation-play-state: paused !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating Exit Button for Presentation Mode -->
+  <button id="exit-presentation-btn" onclick="SplashStudio.setPresentation(false)">
+    ✕ Exit Presentation <span class="opacity-65 text-[10px]">(ESC)</span>
+  </button>
+
+  <!-- Desktop Presentation Header -->
+  <header class="studio-header px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#0066FF] to-[#00D4FF] flex items-center justify-center shadow-lg">
+        <svg width="20" height="20" viewBox="0 0 168 152" fill="none">
+          <path d="M36 22 H62 L134 128 H108 Z" fill="#FFFFFF" opacity="0.88"/>
+          <path d="M24 126 C52 104, 96 64, 128 32" stroke="#FFFFFF" stroke-width="18" stroke-linecap="round"/>
+          <path d="M114 26 L146 18 L138 50 Z" fill="#FFFFFF"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm font-extrabold tracking-tight text-white">Xpend — Splash Screen Prototype</h1>
+        <p class="text-[11px] text-slate-400">Light & Dark Theme Side-by-Side • 60fps Vector SVG Animations</p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <!-- View Selector -->
+      <div class="ctrl-group" role="group" aria-label="View Selector">
+        <button class="ctrl-btn active" data-view-btn="side-by-side" onclick="SplashStudio.setView('side-by-side')">Side-by-Side</button>
+        <button class="ctrl-btn" data-view-btn="light" onclick="SplashStudio.setView('light')">Light Theme</button>
+        <button class="ctrl-btn" data-view-btn="dark" onclick="SplashStudio.setView('dark')">Dark Theme</button>
+      </div>
+
+      <!-- Playback Controls -->
+      <div class="ctrl-group" role="group" aria-label="Playback Controls">
+        <button class="ctrl-btn" onclick="SplashStudio.replay()">↻ Replay Animation</button>
+        <button class="ctrl-btn" id="btn-pause" onclick="SplashStudio.togglePause()">⏸ Pause</button>
+      </div>
+
+      <!-- Presentation Mode -->
+      <button class="ctrl-btn active" onclick="SplashStudio.setPresentation(true)">⛶ Presentation Mode</button>
+    </div>
+  </header>
+
+  <!-- Main Stage Container -->
+  <main class="stage-area" id="stage-area"></main>
+
+  <script>
+    const SplashStudio = {
+      view: 'side-by-side', // 'side-by-side' | 'light' | 'dark'
+      paused: false,
+
+      init() {
+        this.render();
+        window.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && document.body.classList.contains('presentation-mode')) {
+            this.setPresentation(false);
+          }
+        });
+      },
+
+      setView(mode) {
+        this.view = mode;
+        document.querySelectorAll('[data-view-btn]').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.viewBtn === mode);
+        });
+        this.render();
+      },
+
+      togglePause() {
+        this.paused = !this.paused;
+        const btn = document.getElementById('btn-pause');
+        if (btn) btn.textContent = this.paused ? '▶ Resume' : '⏸ Pause';
+        document.getElementById('stage-area').classList.toggle('is-paused', this.paused);
+      },
+
+      replay() {
+        this.paused = false;
+        const btn = document.getElementById('btn-pause');
+        if (btn) btn.textContent = '⏸ Pause';
+        const stage = document.getElementById('stage-area');
+        stage.classList.remove('is-paused');
+        this.render();
+      },
+
+      setPresentation(enable) {
+        document.body.classList.toggle('presentation-mode', enable);
+      },
+
+      buildLoaderMarkup() {
+        return `
+          <div class="loader-container">
+            <div class="v1-loader-track">
+              <div class="v1-loader-left"></div>
+              <div class="v1-loader-right"></div>
+            </div>
+          </div>
+        `;
+      },
+
+      buildPhoneMarkup(theme) {
+        const isLight = theme === 'light';
+        const gradPrefix = isLight ? 'lgt' : 'drk';
+
+        // Exact theme palette tokens
+        const waveTopA = isLight ? '#CFE8FF' : '#082659';
+        const waveTopB = isLight ? '#B0DAFF' : '#051B42';
+        const waveBotA = isLight ? '#A9D8FF' : '#0A316B';
+        const waveBotB = isLight ? '#7CC4FF' : '#07224C';
+        const waveBotC = isLight ? '#D4ECFF' : '#041533';
+        const watermarkChartColor = isLight ? '#B8DDFD' : '#0D2B5C';
+        const watermarkWalletColor = isLight ? '#78BEFA' : '#092B63';
+        const cutoutColor = isLight ? '#F8FCFF' : '#03122C';
+
+        return `
+          <div class="phone-wrapper">
+            ${this.view === 'side-by-side' ? `<div class="phone-label">${isLight ? 'Light Theme' : 'Dark Theme'}</div>` : ''}
+            <div class="phone-card ${isLight ? 'theme-light' : 'theme-dark'}">
+
+              <!-- Layered Background Waves -->
+              <div class="bg-layer">
+                <!-- Top-Left Flowing Waves -->
+                <svg class="top-waves" viewBox="0 0 400 220" preserveAspectRatio="none" fill="none">
+                  <path class="wave-drift-slow" d="M-20 -10 H290 C210 40, 145 78, 92 125 C50 162, 18 175, -20 185 Z" fill="${waveTopA}" opacity="0.58"/>
+                  <path class="wave-drift-med" d="M-20 -10 H210 C155 42, 110 76, 52 108 C18 126, 0 135, -20 142 Z" fill="${waveTopB}" opacity="0.72"/>
+                </svg>
+
+                <!-- Top-Right Subtle Rising Bar Chart Watermark -->
+                <svg class="watermark-chart" viewBox="0 0 88 88" fill="none">
+                  <rect class="chart-bar chart-bar-1" x="10" y="64" width="11" height="14" rx="2.5" fill="${watermarkChartColor}" opacity="0.55"/>
+                  <rect class="chart-bar chart-bar-2" x="27" y="52" width="11" height="26" rx="2.5" fill="${watermarkChartColor}" opacity="0.65"/>
+                  <rect class="chart-bar chart-bar-3" x="44" y="38" width="11" height="40" rx="2.5" fill="${watermarkChartColor}" opacity="0.75"/>
+                  <rect class="chart-bar chart-bar-4" x="61" y="24" width="11" height="54" rx="2.5" fill="${watermarkChartColor}" opacity="0.88"/>
+                  <path class="chart-arrow-line" d="M8 52 C28 45, 48 31, 68 15" stroke="${watermarkChartColor}" stroke-width="3.2" stroke-linecap="round"/>
+                  <path class="chart-arrow-head" d="M58 12 L74 8 L71 24 Z" fill="${watermarkChartColor}"/>
+                </svg>
+
+                <!-- Bottom Flowing Ocean/Sky Waves -->
+                <svg class="bottom-waves" viewBox="0 0 420 220" preserveAspectRatio="none" fill="none">
+                  <path class="wave-drift-med" d="M-10 158 C78 118, 165 186, 260 140 C325 108, 378 82, 430 88 V230 H-10 Z" fill="${waveBotC}" opacity="0.78"/>
+                  <path class="wave-drift-slow" d="M-10 138 C64 114, 146 158, 224 190 C295 218, 370 198, 430 165 V230 H-10 Z" fill="${waveBotA}" opacity="0.66"/>
+                  <path class="wave-drift-med" d="M-10 175 C95 145, 195 208, 310 168 C365 150, 405 145, 430 152 V230 H-10 Z" fill="${waveBotB}" opacity="0.52"/>
+                </svg>
+
+                <!-- Bottom-Right Subtle Tilted Wallet Watermark -->
+                <svg class="watermark-wallet" viewBox="0 0 88 76" fill="none">
+                  <!-- Peeking bills -->
+                  <path d="M16 26 L44 10 L58 26 Z" fill="${watermarkWalletColor}" opacity="0.45"/>
+                  <path d="M26 26 L56 12 L68 26 Z" fill="${watermarkWalletColor}" opacity="0.65"/>
+                  <!-- Wallet body -->
+                  <rect x="10" y="24" width="62" height="44" rx="10" fill="${watermarkWalletColor}" opacity="0.88"/>
+                  <!-- Side clasp -->
+                  <rect x="52" y="38" width="24" height="16" rx="8" fill="${watermarkWalletColor}" stroke="${isLight ? '#E6F3FF' : '#061F45'}" stroke-width="2.5"/>
+                  <circle cx="60" cy="46" r="3" fill="${isLight ? '#E6F3FF' : '#061F45'}"/>
+                </svg>
+              </div>
+
+              <!-- Center Hero Content -->
+              <div class="splash-center">
+                <div class="xpend-logo-wrap">
+                  <!-- Exact Interlocking X-Arrow Custom Vector SVG -->
+                  <svg width="166" height="148" viewBox="0 0 168 152" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                      <!-- Back Diagonal Thick Ribbon Gradient -->
+                      <linearGradient id="${gradPrefix}-backGrad" x1="28" y1="18" x2="132" y2="132" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#00D2FF"/>
+                        <stop offset="48%" stop-color="#007BFF"/>
+                        <stop offset="100%" stop-color="#003EB3"/>
+                      </linearGradient>
+
+                      <!-- Front Curved Arrow Swoosh Gradient -->
+                      <linearGradient id="${gradPrefix}-frontGrad" x1="16" y1="126" x2="146" y2="16" gradientUnits="userSpaceOnUse">
+                        <stop offset="0%" stop-color="#004EC7"/>
+                        <stop offset="45%" stop-color="#008BFF"/>
+                        <stop offset="82%" stop-color="#00C6FF"/>
+                        <stop offset="100%" stop-color="#00D4FF"/>
+                      </linearGradient>
+
+                      <!-- Glossy Sheen Gradient -->
+                      <linearGradient id="${gradPrefix}-sheenGrad" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+                        <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+                        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+                      </linearGradient>
+
+                      <clipPath id="${gradPrefix}-xClip">
+                        <path d="M32 22 H62 C66 22 69 24 72 28 L138 122 C140 125 138 128 134 128 H106 C102 128 99 126 96 122 L30 28 C28 25 30 22 32 22 Z"/>
+                        <path d="M28 84 C10 108 14 134 40 126 C64 118 96 86 130 48 L120 36 C88 72 56 102 36 108 C25 111 22 98 32 82 Z"/>
+                        <path d="M112 24 L148 12 L140 48 Z"/>
+                      </clipPath>
+                    </defs>
+
+                    <!-- (a) Back Thick Diagonal Ribbon (top-left -> bottom-right) -->
+                    <path class="logo-back-ribbon"
+                      d="M32 22 H62 C66 22 69 24 72 28 L138 122 C140 125 138 128 134 128 H106 C102 128 99 126 96 122 L30 28 C28 25 30 22 32 22 Z"
+                      fill="url(#${gradPrefix}-backGrad)"/>
+
+                    <!-- Crisp Cutout Gap separating front arrow swoosh over back ribbon -->
+                    <path class="logo-swoosh-fill"
+                      d="M16 124 C48 110 88 74 128 34"
+                      stroke="${cutoutColor}"
+                      stroke-width="20"
+                      stroke-linecap="round"/>
+
+                    <!-- (b) Front Dynamic Sweeping Swoosh + Tail (lower-left -> top-right) -->
+                    <path class="logo-swoosh-fill"
+                      d="M29 84 C9 112 16 137 44 126 C68 117 99 87 132 48 L119 36 C87 72 57 101 38 108 C25 113 21 98 31 81 Z"
+                      fill="url(#${gradPrefix}-frontGrad)"/>
+
+                    <!-- Sharp Triangular Arrow Head pointing up-right -->
+                    <path class="logo-arrowhead"
+                      d="M111 26 L149 12 L139 50 L127 36 Z"
+                      fill="url(#${gradPrefix}-frontGrad)"/>
+                  </svg>
+                </div>
+
+                <!-- Exact Typography & Copy -->
+                <h2 class="xpend-wordmark">Xpend</h2>
+                <p class="xpend-tagline">money follows my brother</p>
+
+                <!-- Exact V1 Converging Dual-Stroke Loader -->
+                ${this.buildLoaderMarkup()}
+              </div>
+            </div>
+          </div>
+        `;
+      },
+
+      render() {
+        const stage = document.getElementById('stage-area');
+        if (this.view === 'side-by-side') {
+          stage.innerHTML = this.buildPhoneMarkup('light') + this.buildPhoneMarkup('dark');
+        } else if (this.view === 'light') {
+          stage.innerHTML = this.buildPhoneMarkup('light');
+        } else {
+          stage.innerHTML = this.buildPhoneMarkup('dark');
+        }
+        stage.classList.toggle('is-paused', this.paused);
+      }
+    };
+
+    window.addEventListener('DOMContentLoaded', () => SplashStudio.init());
+  </script>
+</body>
+</html>
