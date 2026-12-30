@@ -69,14 +69,14 @@ fun OnboardingOb2Screen(
 
     LaunchedEffect(Unit) {
         launch {
-            delay(560)
-            launch { copyAlpha.animateTo(1f, tween(650, easing = Ob2CopyEaseOutExpo)) }
-            launch { copyOffsetY.animateTo(0f, tween(650, easing = Ob2CopyEaseOutExpo)) }
+            delay(80)
+            launch { copyAlpha.animateTo(1f, tween(380, easing = Ob2CopyEaseOutExpo)) }
+            launch { copyOffsetY.animateTo(0f, tween(380, easing = Ob2CopyEaseOutExpo)) }
         }
         launch {
-            delay(680)
-            launch { footerAlpha.animateTo(1f, tween(600, easing = Ob2CopyEaseOutExpo)) }
-            launch { footerOffsetY.animateTo(0f, tween(600, easing = Ob2CopyEaseOutExpo)) }
+            delay(140)
+            launch { footerAlpha.animateTo(1f, tween(360, easing = Ob2CopyEaseOutExpo)) }
+            launch { footerOffsetY.animateTo(0f, tween(360, easing = Ob2CopyEaseOutExpo)) }
         }
     }
 

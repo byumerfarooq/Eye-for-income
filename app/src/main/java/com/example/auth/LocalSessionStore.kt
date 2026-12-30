@@ -110,7 +110,7 @@ class LocalSessionStore(context: Context) {
         private const val KEY_LOCAL_UID = "local_uid"
         private const val KEY_LOCAL_EMAIL = "local_email"
         private const val KEY_LOCAL_NAME = "local_name"
-        private const val KEY_INTRO_SEEN = "intro_seen"
+        private const val KEY_INTRO_SEEN = "intro_seen_v2"
 
         @Volatile
         private var INSTANCE: LocalSessionStore? = null

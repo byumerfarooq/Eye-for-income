@@ -493,17 +493,8 @@ private fun XpendAuthenticatedRoot(
     )
 
     val userProfile by viewModel.userProfile.collectAsStateWithLifecycle()
-    var showOnboardingWizard by rememberSaveable { mutableStateOf(false) }
+    var manualRestartOnboarding by rememberSaveable { mutableStateOf(false) }
     var holdingOnboardingConfirm by remember { mutableStateOf(false) }
-
-    LaunchedEffect(userProfile?.onboardingCompleted, holdingOnboardingConfirm) {
-        val prof = userProfile
-        if (prof != null && !prof.onboardingCompleted) {
-            showOnboardingWizard = true
-        } else if (prof != null && prof.onboardingCompleted && !holdingOnboardingConfirm) {
-            showOnboardingWizard = false
-        }
-    }
 
     if (userProfile == null) {
         XpendAmbientCanvas {
@@ -514,10 +505,14 @@ private fun XpendAuthenticatedRoot(
         return
     }
 
+    val showOnboardingWizard = manualRestartOnboarding ||
+        holdingOnboardingConfirm ||
+        (userProfile?.onboardingCompleted == false)
+
     if (showOnboardingWizard) {
         FinancialOnboardingScreen(
             initialName = userProfile?.displayName?.ifBlank { initialAccountName } ?: initialAccountName,
-            onCompleteOnboarding = { payload, onSaved ->
+            onCompleteOnboarding = { payload, onSaved, onError ->
                 holdingOnboardingConfirm = true
                 viewModel.completeOnboarding(
                     fullName = payload.fullName,
@@ -540,14 +535,18 @@ private fun XpendAuthenticatedRoot(
                     loadSampleTransactions = false,
                     incomeStreams = payload.incomeStreams,
                     wealthAssets = payload.wealthAssets,
-                    monthlyTargetBudget = payload.monthlyTargetBudget
+                    monthlyTargetBudget = payload.monthlyTargetBudget,
+                    onError = {
+                        holdingOnboardingConfirm = false
+                        onError()
+                    }
                 ) {
                     onSaved()
                 }
             },
             onNavigateHome = {
                 holdingOnboardingConfirm = false
-                showOnboardingWizard = false
+                manualRestartOnboarding = false
             }
         )
         return
@@ -559,7 +558,7 @@ private fun XpendAuthenticatedRoot(
         storageMode = storageMode,
         themeMode = themeMode,
         onChangeThemeMode = onChangeThemeMode,
-        onRestartOnboarding = { showOnboardingWizard = true },
+        onRestartOnboarding = { manualRestartOnboarding = true },
         onSignOut = onSignOut,
         onBackupLocalToGoogleCloud = onBackupLocalToGoogleCloud,
         onRestoreFromGoogleCloud = onRestoreFromGoogleCloud,

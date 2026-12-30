@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun FinancialOnboardingScreen(
     initialName: String,
-    onCompleteOnboarding: (payload: FinObCompletionPayload, onSaved: () -> Unit) -> Unit,
+    onCompleteOnboarding: (payload: FinObCompletionPayload, onSaved: () -> Unit, onError: () -> Unit) -> Unit,
     onNavigateHome: () -> Unit
 ) {
     val isDark = LocalXpendColors.current.isDark
@@ -183,14 +183,20 @@ fun FinancialOnboardingScreen(
                     assets = assets,
                     liabilities = liabilities
                 )
-                onCompleteOnboarding(payload) {
-                    isSaving = false
-                    showSuccessOverlay = true
-                    scope.launch {
-                        delay(1150L)
-                        onNavigateHome()
+                onCompleteOnboarding(
+                    payload,
+                    {
+                        isSaving = false
+                        showSuccessOverlay = true
+                        scope.launch {
+                            delay(1150L)
+                            onNavigateHome()
+                        }
+                    },
+                    {
+                        isSaving = false
                     }
-                }
+                )
             }
         }
     }

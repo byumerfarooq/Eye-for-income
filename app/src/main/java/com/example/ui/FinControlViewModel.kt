@@ -586,6 +586,7 @@ class FinControlViewModel(
         incomeStreams: List<IncomeStreamEntry> = emptyList(),
         wealthAssets: List<WealthAssetItem> = emptyList(),
         monthlyTargetBudget: Double = 0.0,
+        onError: () -> Unit = {},
         onComplete: () -> Unit
     ) {
         viewModelScope.launch {
@@ -624,6 +625,7 @@ class FinControlViewModel(
                 _messages.tryEmit("Your setup is ready!")
                 onComplete()
             }.onFailure { err ->
+                onError()
                 _messages.tryEmit(XpendErrorMapper.formatUserMessage(err, "finish onboarding"))
             }
         }
